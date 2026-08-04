@@ -2,6 +2,7 @@
 
 let NATIVE_SETTINGS_LISTENER_READY = false;
 let NATIVE_SETTINGS_OBSERVER = null;
+let NATIVE_SETTINGS_PENDING_AUTH_ACTION = "";
 
 function getNativeSettingsText(element, fallback = "") {
   return element?.textContent?.trim() || fallback;
@@ -20,6 +21,22 @@ function getNativeSettingsSelect(select) {
 }
 
 function getNativeSettingsPayload() {
+  const signedIn = AUTH_STATE?.signedIn === true;
+  const appleDisabled = DOM.accountAppleLoginBtn?.disabled === true;
+  const googleDisabled = DOM.accountGoogleLoginBtn?.disabled === true;
+  const signOutDisabled = DOM.accountSignOutBtn?.disabled === true;
+
+  if (
+    (NATIVE_SETTINGS_PENDING_AUTH_ACTION === "sign_in_apple" &&
+      (signedIn || !appleDisabled)) ||
+    (NATIVE_SETTINGS_PENDING_AUTH_ACTION === "sign_in_google" &&
+      (signedIn || !googleDisabled)) ||
+    (NATIVE_SETTINGS_PENDING_AUTH_ACTION === "sign_out" &&
+      (!signedIn || !signOutDisabled))
+  ) {
+    NATIVE_SETTINGS_PENDING_AUTH_ACTION = "";
+  }
+
   return {
     isActive: APP_STATE.currentView === "settings",
     title: getNativeSettingsText(DOM.settingsViewTitle, "Settings"),
@@ -37,7 +54,7 @@ function getNativeSettingsPayload() {
       title: getNativeSettingsText(DOM.settingsAccountTitle, "Account"),
       status: getNativeSettingsText(DOM.accountStatusText, "Guest mode"),
       detail: getNativeSettingsText(DOM.accountStatusDetail),
-      signedIn: AUTH_STATE?.signedIn === true,
+      signedIn,
       appleLabel: getNativeSettingsText(
         DOM.accountAppleLoginBtn,
         "Sign in with Apple",
@@ -47,6 +64,12 @@ function getNativeSettingsPayload() {
         "Sign in with Google",
       ),
       signOutLabel: getNativeSettingsText(DOM.accountSignOutBtn, "Sign out"),
+      appleDisabled,
+      googleDisabled,
+      signOutDisabled,
+      appleLoading: NATIVE_SETTINGS_PENDING_AUTH_ACTION === "sign_in_apple",
+      googleLoading: NATIVE_SETTINGS_PENDING_AUTH_ACTION === "sign_in_google",
+      signOutLoading: NATIVE_SETTINGS_PENDING_AUTH_ACTION === "sign_out",
     },
     sync: {
       // The native view can be requested before the hidden attribute has
@@ -99,6 +122,14 @@ function dispatchNativeSettingsAction(detail = {}) {
   const action = detail.action;
   const value = detail.value;
 
+  if (
+    action === "sign_in_apple" ||
+    action === "sign_in_google" ||
+    action === "sign_out"
+  ) {
+    NATIVE_SETTINGS_PENDING_AUTH_ACTION = action;
+  }
+
   const click = (element) => element?.click();
   const change = (element, nextValue) => {
     if (!element || !nextValue || element.value === nextValue) return;
@@ -144,10 +175,22 @@ function dispatchNativeSettingsAction(detail = {}) {
       click(DOM.accountSyncDownloadBtn);
       break;
     case "feedback":
-      click(DOM.settingsFeedbackBtn);
+      if (typeof openFeedbackMail === "function") {
+        void openFeedbackMail();
+      } else {
+        click(DOM.settingsFeedbackBtn);
+      }
       break;
     default:
       return;
+  }
+
+  if (
+    typeof triggerHaptic === "function" &&
+    action !== "sound" &&
+    action !== "haptic"
+  ) {
+    void triggerHaptic("light");
   }
 
   // Most actions update synchronously. Async auth/sync/reminder changes are

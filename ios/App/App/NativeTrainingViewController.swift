@@ -8,13 +8,13 @@ final class NativeTrainingViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = UIColor(red: 0.965, green: 0.969, blue: 0.973, alpha: 1)
+        view.backgroundColor = KarlNativeDesign.Color.appBackground
         scrollView.translatesAutoresizingMaskIntoConstraints = false
         stackView.translatesAutoresizingMaskIntoConstraints = false
         stackView.axis = .vertical
-        stackView.spacing = 14
+        stackView.spacing = KarlNativeDesign.Layout.screenSpacing
         stackView.isLayoutMarginsRelativeArrangement = true
-        stackView.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 16, leading: 16, bottom: 28, trailing: 16)
+        stackView.directionalLayoutMargins = KarlNativeDesign.Layout.screenInsets
         view.addSubview(scrollView)
         scrollView.addSubview(stackView)
         NSLayoutConstraint.activate([
@@ -36,6 +36,7 @@ final class NativeTrainingViewController: UIViewController {
         buildTargetsCard()
         buildOptionsCard()
         buildStartButton()
+        buildStatusMessage()
     }
 
     private func buildTargetsCard() {
@@ -52,8 +53,31 @@ final class NativeTrainingViewController: UIViewController {
     private func buildOptionsCard() {
         let card = makeCard(title: "")
         addOptionRow(to: card, title: payload["modeTitle"] as? String ?? "", key: "mode")
+        addModeHint(to: card)
         card.addArrangedSubview(makeSeparator())
         addOptionRow(to: card, title: payload["countTitle"] as? String ?? "", key: "count")
+    }
+
+    private func addModeHint(to card: UIStackView) {
+        let text = payload["modeHint"] as? String ?? ""
+        guard !text.isEmpty else { return }
+
+        let label = UILabel()
+        label.translatesAutoresizingMaskIntoConstraints = false
+        label.text = text
+        label.textColor = .secondaryLabel
+        label.font = .systemFont(ofSize: 13, weight: .regular)
+        label.numberOfLines = 0
+
+        let holder = UIView()
+        holder.addSubview(label)
+        NSLayoutConstraint.activate([
+            label.topAnchor.constraint(equalTo: holder.topAnchor, constant: 0),
+            label.leadingAnchor.constraint(equalTo: holder.leadingAnchor, constant: KarlNativeDesign.Layout.cardInset),
+            label.trailingAnchor.constraint(equalTo: holder.trailingAnchor, constant: -KarlNativeDesign.Layout.cardInset),
+            label.bottomAnchor.constraint(equalTo: holder.bottomAnchor, constant: -14)
+        ])
+        card.addArrangedSubview(holder)
     }
 
     private func makeTargetRow(_ target: [String: Any]) -> UIView {
@@ -71,7 +95,7 @@ final class NativeTrainingViewController: UIViewController {
         let toggle = UISwitch()
         toggle.translatesAutoresizingMaskIntoConstraints = false
         toggle.isOn = target["enabled"] as? Bool ?? false
-        toggle.onTintColor = UIColor(red: 0.0, green: 0.78, blue: 0.32, alpha: 1)
+        toggle.onTintColor = KarlNativeDesign.Color.green
         let action = target["action"] as? String ?? ""
         toggle.addAction(UIAction { [weak self] _ in self?.onAction?(action, nil) }, for: .valueChanged)
 
@@ -82,8 +106,8 @@ final class NativeTrainingViewController: UIViewController {
         container.addSubview(row)
         NSLayoutConstraint.activate([
             row.topAnchor.constraint(equalTo: container.topAnchor, constant: 14),
-            row.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 18),
-            row.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -18),
+            row.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: KarlNativeDesign.Layout.cardInset),
+            row.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -KarlNativeDesign.Layout.cardInset),
             row.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -14)
         ])
         return container
@@ -94,6 +118,7 @@ final class NativeTrainingViewController: UIViewController {
         let button = UIButton(type: .system)
         button.translatesAutoresizingMaskIntoConstraints = false
         button.isExclusiveTouch = true
+        KarlNativeDesign.configurePressFeedback(button)
         button.addAction(UIAction { [weak self] _ in
             self?.presentOptions(option, title: title, action: "training_\(key)")
         }, for: .touchUpInside)
@@ -106,7 +131,7 @@ final class NativeTrainingViewController: UIViewController {
         let valueLabel = UILabel()
         valueLabel.text = selectedLabel(option)
         valueLabel.font = .systemFont(ofSize: 17, weight: .regular)
-        valueLabel.textColor = UIColor(red: 0.18, green: 0.40, blue: 0.96, alpha: 1)
+        valueLabel.textColor = KarlNativeDesign.Color.selectionBlue
         valueLabel.textAlignment = .right
         valueLabel.setContentHuggingPriority(.required, for: .horizontal)
 
@@ -125,8 +150,8 @@ final class NativeTrainingViewController: UIViewController {
         NSLayoutConstraint.activate([
             button.heightAnchor.constraint(greaterThanOrEqualToConstant: 56),
             row.topAnchor.constraint(equalTo: button.topAnchor, constant: 16),
-            row.leadingAnchor.constraint(equalTo: button.leadingAnchor, constant: 18),
-            row.trailingAnchor.constraint(equalTo: button.trailingAnchor, constant: -18),
+            row.leadingAnchor.constraint(equalTo: button.leadingAnchor, constant: KarlNativeDesign.Layout.cardInset),
+            row.trailingAnchor.constraint(equalTo: button.trailingAnchor, constant: -KarlNativeDesign.Layout.cardInset),
             row.bottomAnchor.constraint(equalTo: button.bottomAnchor, constant: -16),
             chevron.widthAnchor.constraint(equalToConstant: 9)
         ])
@@ -134,24 +159,54 @@ final class NativeTrainingViewController: UIViewController {
     }
 
     private func buildStartButton() {
-        var config = UIButton.Configuration.filled()
-        config.title = payload["startLabel"] as? String
-        config.baseBackgroundColor = UIColor(red: 0.0, green: 0.78, blue: 0.32, alpha: 1)
-        config.baseForegroundColor = .white
-        config.cornerStyle = .capsule
-        config.contentInsets = NSDirectionalEdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16)
+        let config = KarlNativeDesign.filledActionConfiguration(
+            title: payload["startLabel"] as? String ?? "",
+            color: KarlNativeDesign.Color.green
+        )
         let button = UIButton(configuration: config)
-        button.titleLabel?.font = .systemFont(ofSize: 17, weight: .bold)
-        button.heightAnchor.constraint(equalToConstant: 48).isActive = true
+        KarlNativeDesign.configureActionTitle(button)
+        button.heightAnchor.constraint(equalToConstant: KarlNativeDesign.Layout.actionHeight).isActive = true
+        button.isEnabled = payload["startDisabled"] as? Bool != true
         button.addAction(UIAction { [weak self] _ in self?.onAction?("training_start", nil) }, for: .touchUpInside)
         stackView.addArrangedSubview(button)
+    }
+
+    private func buildStatusMessage() {
+        let text = payload["status"] as? String ?? ""
+        guard !text.isEmpty else { return }
+
+        let label = UILabel()
+        label.translatesAutoresizingMaskIntoConstraints = false
+        label.text = text
+        label.textColor = statusColor(payload["statusTone"] as? String)
+        label.font = .systemFont(ofSize: 14, weight: .semibold)
+        label.textAlignment = .center
+        label.numberOfLines = 0
+
+        let holder = UIView()
+        holder.addSubview(label)
+        NSLayoutConstraint.activate([
+            label.topAnchor.constraint(equalTo: holder.topAnchor),
+            label.leadingAnchor.constraint(equalTo: holder.leadingAnchor, constant: 12),
+            label.trailingAnchor.constraint(equalTo: holder.trailingAnchor, constant: -12),
+            label.bottomAnchor.constraint(equalTo: holder.bottomAnchor)
+        ])
+        stackView.addArrangedSubview(holder)
+    }
+
+    private func statusColor(_ tone: String?) -> UIColor {
+        switch tone {
+        case "warning": return KarlNativeDesign.Color.warning
+        case "success": return KarlNativeDesign.Color.success
+        default: return .secondaryLabel
+        }
     }
 
     private func makeCard(title: String) -> UIStackView {
         let card = UIStackView()
         card.axis = .vertical
         card.backgroundColor = .systemBackground
-        card.layer.cornerRadius = 14
+        card.layer.cornerRadius = KarlNativeDesign.Layout.cardRadius
         card.clipsToBounds = true
         if !title.isEmpty {
             let label = UILabel()
@@ -161,9 +216,9 @@ final class NativeTrainingViewController: UIViewController {
             label.translatesAutoresizingMaskIntoConstraints = false
             header.addSubview(label)
             NSLayoutConstraint.activate([
-                label.topAnchor.constraint(equalTo: header.topAnchor, constant: 18),
-                label.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 18),
-                label.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -18),
+                label.topAnchor.constraint(equalTo: header.topAnchor, constant: KarlNativeDesign.Layout.cardInset),
+                label.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: KarlNativeDesign.Layout.cardInset),
+                label.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -KarlNativeDesign.Layout.cardInset),
                 label.bottomAnchor.constraint(equalTo: header.bottomAnchor, constant: -8)
             ])
             card.addArrangedSubview(header)
@@ -181,8 +236,8 @@ final class NativeTrainingViewController: UIViewController {
         NSLayoutConstraint.activate([
             holder.heightAnchor.constraint(equalToConstant: 9),
             separator.heightAnchor.constraint(equalToConstant: 1 / UIScreen.main.scale),
-            separator.leadingAnchor.constraint(equalTo: holder.leadingAnchor, constant: 18),
-            separator.trailingAnchor.constraint(equalTo: holder.trailingAnchor, constant: -18),
+            separator.leadingAnchor.constraint(equalTo: holder.leadingAnchor, constant: KarlNativeDesign.Layout.cardInset),
+            separator.trailingAnchor.constraint(equalTo: holder.trailingAnchor, constant: -KarlNativeDesign.Layout.cardInset),
             separator.centerYAnchor.constraint(equalTo: holder.centerYAnchor)
         ])
         return holder

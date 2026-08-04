@@ -260,11 +260,17 @@ function openShareCardModal() {
       navigator.share && window.File ? "inline-block" : "none";
   }
   DOM.shareCardOverlay.classList.add("active");
+  if (typeof scheduleNativeChromeUpdate === "function") {
+    scheduleNativeChromeUpdate({ force: true });
+  }
 }
 
 function closeShareCardModal() {
   if (!DOM.shareCardOverlay) return;
   DOM.shareCardOverlay.classList.remove("active");
+  if (typeof scheduleNativeChromeUpdate === "function") {
+    scheduleNativeChromeUpdate({ force: true });
+  }
 }
 
 function canUseNativeImageSaver() {

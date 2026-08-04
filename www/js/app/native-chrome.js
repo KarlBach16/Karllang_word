@@ -36,7 +36,7 @@ function getNativeChromePresentation() {
     return keyboardVisible ? "immersive" : "session";
   }
 
-  if (DOM.detailOverlay?.classList.contains("active")) {
+  if (document.querySelector(".detail-overlay.active")) {
     return "overlay";
   }
 

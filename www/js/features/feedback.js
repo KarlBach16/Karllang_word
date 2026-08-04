@@ -80,5 +80,19 @@ async function openFeedbackMail() {
     `?subject=${encodeURIComponent(subject)}` +
     `&body=${encodeURIComponent(body)}`;
 
+  const nativeUrlOpener =
+    window.Capacitor?.Plugins?.NativeAppSettings ||
+    window.Capacitor?.NativeAppSettings ||
+    null;
+
+  if (nativeUrlOpener?.openExternalUrl) {
+    try {
+      await nativeUrlOpener.openExternalUrl({ url: href });
+      return;
+    } catch (error) {
+      console.warn("Native feedback mail failed; using web fallback.", error);
+    }
+  }
+
   window.location.href = href;
 }

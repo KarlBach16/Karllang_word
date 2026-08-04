@@ -14,7 +14,9 @@ data class NativeChromeState(
     val tabLabels: JSObject,
     val settings: JSObject,
     val home: JSObject,
-    val words: JSObject
+    val words: JSObject,
+    val training: JSObject,
+    val study: JSObject
 )
 
 @CapacitorPlugin(name = "NativeChrome")
@@ -38,6 +40,18 @@ class NativeChromePlugin : Plugin() {
         notifyListeners("searchAction", JSObject().put("action", action).put("value", value))
     }
 
+    fun emitTrainingAction(action: String, value: String? = null) {
+        val payload = JSObject().put("action", action)
+        if (value != null) payload.put("value", value)
+        notifyListeners("trainingAction", payload)
+    }
+
+    fun emitStudyAction(action: String, value: String? = null) {
+        val payload = JSObject().put("action", action)
+        if (value != null) payload.put("value", value)
+        notifyListeners("studyAction", payload)
+    }
+
     @PluginMethod
     fun update(call: PluginCall) {
         val host = activity as? MainActivity
@@ -54,7 +68,9 @@ class NativeChromePlugin : Plugin() {
             tabLabels = call.getObject("tabLabels") ?: JSObject(),
             settings = call.getObject("settings") ?: JSObject(),
             home = call.getObject("home") ?: JSObject(),
-            words = call.getObject("words") ?: JSObject()
+            words = call.getObject("words") ?: JSObject(),
+            training = call.getObject("training") ?: JSObject(),
+            study = call.getObject("study") ?: JSObject()
         )
 
         host.runOnUiThread {

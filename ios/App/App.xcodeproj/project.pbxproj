@@ -25,6 +25,7 @@
 		E1C00007307000000000AA01 /* NativeWordsViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1C00006307000000000AA01 /* NativeWordsViewController.swift */; };
 		E1C00009307000000000AA01 /* NativeTrainingViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1C00008307000000000AA01 /* NativeTrainingViewController.swift */; };
 		E1C0000B307000000000AA01 /* NativeStudyViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1C0000A307000000000AA01 /* NativeStudyViewController.swift */; };
+		E1C0000D307000000000AA01 /* KarlNativeDesign.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1C0000C307000000000AA01 /* KarlNativeDesign.swift */; };
 		CBFD830B2F9508AF00909B97 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = CBFD830A2F9508AF00909B97 /* GoogleService-Info.plist */; };
 		CBFD830E2F950A8600909B97 /* FirebaseAnalytics in Frameworks */ = {isa = PBXBuildFile; productRef = CBFD830D2F950A8600909B97 /* FirebaseAnalytics */; };
 		CC110001303000000000AA01 /* MainViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC110000303000000000AA01 /* MainViewController.swift */; };
@@ -51,6 +52,7 @@
 		E1C00006307000000000AA01 /* NativeWordsViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeWordsViewController.swift; sourceTree = "<group>"; };
 		E1C00008307000000000AA01 /* NativeTrainingViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeTrainingViewController.swift; sourceTree = "<group>"; };
 		E1C0000A307000000000AA01 /* NativeStudyViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeStudyViewController.swift; sourceTree = "<group>"; };
+		E1C0000C307000000000AA01 /* KarlNativeDesign.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KarlNativeDesign.swift; sourceTree = "<group>"; };
 		CB3983212F965CC400B06E5C /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/Main.strings; sourceTree = "<group>"; };
 		CB3983222F965CC400B06E5C /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/LaunchScreen.strings; sourceTree = "<group>"; };
 		CB3983232F965D0300B06E5C /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/Main.strings; sourceTree = "<group>"; };
@@ -120,6 +122,7 @@
 				E1C00006307000000000AA01 /* NativeWordsViewController.swift */,
 				E1C00008307000000000AA01 /* NativeTrainingViewController.swift */,
 				E1C0000A307000000000AA01 /* NativeStudyViewController.swift */,
+				E1C0000C307000000000AA01 /* KarlNativeDesign.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
@@ -235,6 +238,7 @@
 				E1C00007307000000000AA01 /* NativeWordsViewController.swift in Sources */,
 				E1C00009307000000000AA01 /* NativeTrainingViewController.swift in Sources */,
 				E1C0000B307000000000AA01 /* NativeStudyViewController.swift in Sources */,
+				E1C0000D307000000000AA01 /* KarlNativeDesign.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

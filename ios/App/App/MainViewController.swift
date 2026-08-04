@@ -85,7 +85,7 @@ class MainViewController: CAPBridgeViewController, UITabBarDelegate {
         nativeTabBar.delegate = self
         nativeTabBar.isTranslucent = true
         nativeTabBar.isHidden = true
-        nativeTabBar.tintColor = UIColor(red: 0.16, green: 0.38, blue: 1.0, alpha: 1)
+        nativeTabBar.tintColor = KarlNativeDesign.Color.blue
         nativeTabBar.unselectedItemTintColor = .secondaryLabel
         nativeTabBar.items = [
             makeTabItem(title: "Home", symbol: "house", tag: 0),
@@ -227,7 +227,8 @@ class MainViewController: CAPBridgeViewController, UITabBarDelegate {
         let showNativeWords = state.presentation == "standard" && state.view == "words"
         let showNativeTraining = state.presentation == "standard" && state.view == "training"
         let studyReady = state.study["ready"] as? Bool ?? false
-        let showNativeStudy = state.presentation == "standard" && state.view == "study" && studyReady
+        let studyFinished = state.study["finished"] as? Bool ?? false
+        let showNativeStudy = state.presentation == "standard" && state.view == "study" && (studyReady || studyFinished)
         nativeSettingsController.apply(payload: state.settings)
         nativeSettingsController.view.isHidden = !showNativeSettings
         nativeHomeController.apply(payload: state.home)

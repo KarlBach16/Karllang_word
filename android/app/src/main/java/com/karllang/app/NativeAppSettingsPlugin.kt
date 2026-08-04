@@ -24,4 +24,23 @@ class NativeAppSettingsPlugin : Plugin() {
             call.reject(error.message ?: "Failed to open app settings")
         }
     }
+
+    @PluginMethod
+    fun openExternalUrl(call: PluginCall) {
+        val rawUrl = call.getString("url")
+        if (rawUrl.isNullOrBlank()) {
+            call.reject("External URL is required")
+            return
+        }
+
+        try {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(rawUrl)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            call.resolve()
+        } catch (error: Exception) {
+            call.reject(error.message ?: "Failed to open external URL")
+        }
+    }
 }

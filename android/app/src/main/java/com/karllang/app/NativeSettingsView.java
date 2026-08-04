@@ -111,6 +111,7 @@ class NativeSettingsView extends ScrollView {
         addChevron(row);
         row.setEnabled(!disabled);
         row.setAlpha(disabled ? 0.55f : 1f);
+        KarlNativeDesign.configurePressFeedback(row, 10);
         row.setOnClickListener(v -> emit(action, null));
         parent.addView(row);
     }
@@ -123,6 +124,7 @@ class NativeSettingsView extends ScrollView {
         addChevron(row);
         row.setEnabled(enabled);
         row.setAlpha(enabled ? 1f : 0.45f);
+        KarlNativeDesign.configurePressFeedback(row, 10);
         row.setOnClickListener(v -> showChoices(title, options, action));
         parent.addView(row);
     }
@@ -148,6 +150,7 @@ class NativeSettingsView extends ScrollView {
         button.setBackground(roundRect(background, dp(24), actionBorder(action, destructive), background == Color.WHITE ? 1 : 0));
         button.setEnabled(!disabled);
         button.setAlpha(disabled ? 0.55f : 1f);
+        KarlNativeDesign.configurePressFeedback(button, 24);
         button.setOnClickListener(v -> emit(action, null));
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
         params.topMargin = dp(6);

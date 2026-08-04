@@ -22,6 +22,8 @@ public class MainActivity extends BridgeActivity {
     private NativeSettingsView nativeSettingsView;
     private NativeHomeView nativeHomeView;
     private NativeWordsView nativeWordsView;
+    private NativeTrainingView nativeTrainingView;
+    private NativeStudyView nativeStudyView;
     private boolean nativeShellInstalled = false;
 
     @Override
@@ -60,17 +62,28 @@ public class MainActivity extends BridgeActivity {
         boolean showNativeSettings = isStandard && "settings".equals(state.getActiveTab());
         boolean showNativeHome = isStandard && "user".equals(state.getActiveTab());
         boolean showNativeWords = isStandard && "words".equals(state.getView());
+        boolean showNativeTraining = isStandard && "training".equals(state.getView());
+        boolean studyReady = state.getStudy().optBoolean("ready", false);
+        boolean studyFinished = state.getStudy().optBoolean("finished", false);
+        boolean showNativeStudy = isStandard && "study".equals(state.getView()) && (studyReady || studyFinished);
         nativeSettingsView.apply(state.getSettings());
         nativeSettingsView.setVisibility(showNativeSettings ? View.VISIBLE : View.GONE);
         nativeHomeView.apply(state.getHome());
         nativeHomeView.setVisibility(showNativeHome ? View.VISIBLE : View.GONE);
         nativeWordsView.apply(state.getWords(), state.getView());
         nativeWordsView.setVisibility(showNativeWords ? View.VISIBLE : View.GONE);
-        getBridge().getWebView().setVisibility(showNativeSettings || showNativeHome || showNativeWords ? View.INVISIBLE : View.VISIBLE);
-        if (showNativeSettings || showNativeHome || showNativeWords) {
+        nativeTrainingView.apply(state.getTraining());
+        nativeTrainingView.setVisibility(showNativeTraining ? View.VISIBLE : View.GONE);
+        nativeStudyView.apply(state.getStudy());
+        nativeStudyView.setVisibility(showNativeStudy ? View.VISIBLE : View.GONE);
+        boolean showNativeContent = showNativeSettings || showNativeHome || showNativeWords || showNativeTraining || showNativeStudy;
+        getBridge().getWebView().setVisibility(showNativeContent ? View.INVISIBLE : View.VISIBLE);
+        if (showNativeContent) {
             if (showNativeSettings) nativeSettingsView.bringToFront();
             if (showNativeHome) nativeHomeView.bringToFront();
             if (showNativeWords) nativeWordsView.bringToFront();
+            if (showNativeTraining) nativeTrainingView.bringToFront();
+            if (showNativeStudy) nativeStudyView.bringToFront();
             nativeHeader.bringToFront();
             nativeBottomNavigation.bringToFront();
         }
@@ -164,6 +177,20 @@ public class MainActivity extends BridgeActivity {
         wordsParams.topMargin = dp(56);
         wordsParams.bottomMargin = dp(80);
         nativeChromeRoot.addView(nativeWordsView, wordsParams);
+        nativeTrainingView = new NativeTrainingView(
+            this,
+            (action, value) -> requestNativeTrainingAction(action, value)
+        );
+        nativeTrainingView.setVisibility(View.GONE);
+        FrameLayout.LayoutParams trainingParams = nativeContentLayoutParams();
+        nativeChromeRoot.addView(nativeTrainingView, trainingParams);
+        nativeStudyView = new NativeStudyView(
+            this,
+            (action, value) -> requestNativeStudyAction(action, value)
+        );
+        nativeStudyView.setVisibility(View.GONE);
+        FrameLayout.LayoutParams studyParams = nativeContentLayoutParams();
+        nativeChromeRoot.addView(nativeStudyView, studyParams);
         nativeHeader.bringToFront();
         nativeBottomNavigation.bringToFront();
     }
@@ -228,6 +255,30 @@ public class MainActivity extends BridgeActivity {
         if (handle != null && handle.getInstance() instanceof NativeChromePlugin) {
             ((NativeChromePlugin) handle.getInstance()).emitSearchAction(action, value);
         }
+    }
+
+    private void requestNativeTrainingAction(String action, String value) {
+        PluginHandle handle = getBridge().getPlugin("NativeChrome");
+        if (handle != null && handle.getInstance() instanceof NativeChromePlugin) {
+            ((NativeChromePlugin) handle.getInstance()).emitTrainingAction(action, value);
+        }
+    }
+
+    private void requestNativeStudyAction(String action, String value) {
+        PluginHandle handle = getBridge().getPlugin("NativeChrome");
+        if (handle != null && handle.getInstance() instanceof NativeChromePlugin) {
+            ((NativeChromePlugin) handle.getInstance()).emitStudyAction(action, value);
+        }
+    }
+
+    private FrameLayout.LayoutParams nativeContentLayoutParams() {
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        );
+        params.topMargin = dp(56);
+        params.bottomMargin = dp(80);
+        return params;
     }
 
     private int dp(int value) {

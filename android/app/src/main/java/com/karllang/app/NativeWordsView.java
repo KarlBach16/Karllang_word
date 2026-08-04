@@ -120,6 +120,7 @@ class NativeWordsView extends ScrollView {
         card.setGravity(Gravity.CENTER_VERTICAL);
         card.setPadding(dp(18), 0, dp(18), 0);
         card.setBackground(roundRect(Color.WHITE, dp(14)));
+        KarlNativeDesign.configurePressFeedback(card, 14);
         card.setOnClickListener(v -> { if (navigationListener != null) navigationListener.onNavigate(action); });
         TextView iconView = text(iconGlyph(icon), 22, Color.rgb(47, 99, 246));
         iconView.setGravity(Gravity.CENTER);
@@ -141,6 +142,7 @@ class NativeWordsView extends ScrollView {
         card.setGravity(Gravity.CENTER_VERTICAL);
         card.setPadding(dp(18), dp(12), dp(10), dp(12));
         card.setBackground(roundRect(Color.WHITE, dp(14)));
+        KarlNativeDesign.configurePressFeedback(card, 14);
         card.setOnClickListener(v -> emitWordAction("word_detail", id));
         LinearLayout labels = new LinearLayout(getContext());
         labels.setOrientation(LinearLayout.VERTICAL);
@@ -164,6 +166,7 @@ class NativeWordsView extends ScrollView {
         TextView button = text(label, 22, Color.rgb(47, 99, 246));
         button.setGravity(Gravity.CENTER);
         button.setPadding(dp(8), dp(8), dp(8), dp(8));
+        KarlNativeDesign.configurePressFeedback(button, 20);
         button.setOnClickListener(v -> emitWordAction(action, id));
         return button;
     }

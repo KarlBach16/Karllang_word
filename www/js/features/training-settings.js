@@ -61,6 +61,7 @@ function updateTrainingSummaryPreview() {
   if (DOM.trainingModeSelect && DOM.trainingModeSelect.value === "word_drop") {
     summaryEl.style.color = "#6b7280";
     summaryEl.textContent = "";
+    if (DOM.trainingStartBtn) DOM.trainingStartBtn.disabled = false;
     return;
   }
 
@@ -72,7 +73,7 @@ function updateTrainingSummaryPreview() {
       "훈련할 대상을 하나 이상 선택해 주세요.",
     );
 
-    if (DOM.startTrainingBtn) DOM.startTrainingBtn.disabled = true;
+    if (DOM.trainingStartBtn) DOM.trainingStartBtn.disabled = true;
 
     return;
   }
@@ -80,5 +81,5 @@ function updateTrainingSummaryPreview() {
   summaryEl.style.color = "#666";
   summaryEl.textContent = "";
 
-  if (DOM.startTrainingBtn) DOM.startTrainingBtn.disabled = false;
+  if (DOM.trainingStartBtn) DOM.trainingStartBtn.disabled = false;
 }

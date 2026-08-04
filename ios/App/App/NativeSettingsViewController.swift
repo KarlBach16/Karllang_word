@@ -8,7 +8,7 @@ final class NativeSettingsViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = UIColor(red: 0.965, green: 0.969, blue: 0.973, alpha: 1)
+        view.backgroundColor = KarlNativeDesign.Color.appBackground
 
         scrollView.translatesAutoresizingMaskIntoConstraints = false
         scrollView.alwaysBounceVertical = true
@@ -16,9 +16,9 @@ final class NativeSettingsViewController: UIViewController {
 
         stackView.translatesAutoresizingMaskIntoConstraints = false
         stackView.axis = .vertical
-        stackView.spacing = 14
+        stackView.spacing = KarlNativeDesign.Layout.screenSpacing
         stackView.isLayoutMarginsRelativeArrangement = true
-        stackView.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 16, leading: 16, bottom: 28, trailing: 16)
+        stackView.directionalLayoutMargins = KarlNativeDesign.Layout.screenInsets
 
         view.addSubview(scrollView)
         scrollView.addSubview(stackView)
@@ -99,7 +99,9 @@ final class NativeSettingsViewController: UIViewController {
                 makeOutlinedActionButton(
                     title: string(account, "signOutLabel", "Sign out"),
                     color: .systemRed,
-                    action: "sign_out"
+                    action: "sign_out",
+                    isEnabled: !bool(account, "signOutDisabled"),
+                    isLoading: bool(account, "signOutLoading")
                 ),
                 divider: false,
                 inset: true
@@ -110,7 +112,9 @@ final class NativeSettingsViewController: UIViewController {
                 makeFilledActionButton(
                     title: string(account, "appleLabel", "Sign in with Apple"),
                     color: .label,
-                    action: "sign_in_apple"
+                    action: "sign_in_apple",
+                    isEnabled: !bool(account, "appleDisabled"),
+                    isLoading: bool(account, "appleLoading")
                 ),
                 divider: false,
                 inset: true
@@ -119,8 +123,10 @@ final class NativeSettingsViewController: UIViewController {
                 to: card,
                 makeFilledActionButton(
                     title: string(account, "googleLabel", "Sign in with Google"),
-                    color: karlBlue,
-                    action: "sign_in_google"
+                    color: KarlNativeDesign.Color.blue,
+                    action: "sign_in_google",
+                    isEnabled: !bool(account, "googleDisabled"),
+                    isLoading: bool(account, "googleLoading")
                 ),
                 divider: false,
                 inset: true
@@ -150,7 +156,7 @@ final class NativeSettingsViewController: UIViewController {
                 to: card,
                 makeFilledActionButton(
                     title: string(sync, "uploadLabel", "Upload this device"),
-                    color: karlGreen,
+                    color: KarlNativeDesign.Color.green,
                     action: "sync_upload",
                     isEnabled: !bool(sync, "uploadDisabled")
                 ),
@@ -163,7 +169,7 @@ final class NativeSettingsViewController: UIViewController {
                 to: card,
                 makeFilledActionButton(
                     title: string(sync, "downloadLabel", "Use cloud data"),
-                    color: karlBlue,
+                    color: KarlNativeDesign.Color.blue,
                     action: "sync_download",
                     isEnabled: !bool(sync, "downloadDisabled")
                 ),
@@ -193,7 +199,7 @@ final class NativeSettingsViewController: UIViewController {
             to: card,
             makeOutlinedActionButton(
                 title: string(feedback, "feedbackLabel", "Send feedback"),
-                color: karlBlue,
+                color: KarlNativeDesign.Color.blue,
                 action: "feedback"
             ),
             divider: false,
@@ -202,14 +208,11 @@ final class NativeSettingsViewController: UIViewController {
         stackView.addArrangedSubview(card)
     }
 
-    private var karlBlue: UIColor { UIColor(red: 0.16, green: 0.38, blue: 1.0, alpha: 1) }
-    private var karlGreen: UIColor { UIColor(red: 0.0, green: 0.78, blue: 0.32, alpha: 1) }
-
     private func makeCard(title: String) -> UIStackView {
         let card = UIStackView()
         card.axis = .vertical
         card.backgroundColor = .systemBackground
-        card.layer.cornerRadius = 14
+        card.layer.cornerRadius = KarlNativeDesign.Layout.cardRadius
         card.layer.cornerCurve = .continuous
         card.clipsToBounds = true
 
@@ -221,9 +224,9 @@ final class NativeSettingsViewController: UIViewController {
         let headerWrap = UIView()
         headerWrap.addSubview(header)
         NSLayoutConstraint.activate([
-            header.leadingAnchor.constraint(equalTo: headerWrap.leadingAnchor, constant: 18),
-            header.trailingAnchor.constraint(equalTo: headerWrap.trailingAnchor, constant: -18),
-            header.topAnchor.constraint(equalTo: headerWrap.topAnchor, constant: 18),
+            header.leadingAnchor.constraint(equalTo: headerWrap.leadingAnchor, constant: KarlNativeDesign.Layout.cardInset),
+            header.trailingAnchor.constraint(equalTo: headerWrap.trailingAnchor, constant: -KarlNativeDesign.Layout.cardInset),
+            header.topAnchor.constraint(equalTo: headerWrap.topAnchor, constant: KarlNativeDesign.Layout.cardInset),
             header.bottomAnchor.constraint(equalTo: headerWrap.bottomAnchor, constant: -8)
         ])
         card.addArrangedSubview(headerWrap)
@@ -236,8 +239,8 @@ final class NativeSettingsViewController: UIViewController {
             row.translatesAutoresizingMaskIntoConstraints = false
             wrapper.addSubview(row)
             NSLayoutConstraint.activate([
-                row.leadingAnchor.constraint(equalTo: wrapper.leadingAnchor, constant: 18),
-                row.trailingAnchor.constraint(equalTo: wrapper.trailingAnchor, constant: -18),
+                row.leadingAnchor.constraint(equalTo: wrapper.leadingAnchor, constant: KarlNativeDesign.Layout.cardInset),
+                row.trailingAnchor.constraint(equalTo: wrapper.trailingAnchor, constant: -KarlNativeDesign.Layout.cardInset),
                 row.topAnchor.constraint(equalTo: wrapper.topAnchor, constant: 8),
                 row.bottomAnchor.constraint(equalTo: wrapper.bottomAnchor, constant: -4)
             ])
@@ -253,8 +256,8 @@ final class NativeSettingsViewController: UIViewController {
             holder.addSubview(line)
             NSLayoutConstraint.activate([
                 line.heightAnchor.constraint(equalToConstant: 1 / UIScreen.main.scale),
-                line.leadingAnchor.constraint(equalTo: holder.leadingAnchor, constant: 18),
-                line.trailingAnchor.constraint(equalTo: holder.trailingAnchor, constant: -18),
+                line.leadingAnchor.constraint(equalTo: holder.leadingAnchor, constant: KarlNativeDesign.Layout.cardInset),
+                line.trailingAnchor.constraint(equalTo: holder.trailingAnchor, constant: -KarlNativeDesign.Layout.cardInset),
                 line.centerYAnchor.constraint(equalTo: holder.centerYAnchor)
             ])
             card.addArrangedSubview(holder)
@@ -267,8 +270,8 @@ final class NativeSettingsViewController: UIViewController {
         let labels = makeLabels(title: title, detail: detail)
         row.addSubview(labels)
         NSLayoutConstraint.activate([
-            labels.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: 18),
-            labels.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -18),
+            labels.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: KarlNativeDesign.Layout.cardInset),
+            labels.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -KarlNativeDesign.Layout.cardInset),
             labels.topAnchor.constraint(equalTo: row.topAnchor, constant: 8),
             labels.bottomAnchor.constraint(equalTo: row.bottomAnchor, constant: -8)
         ])
@@ -280,6 +283,7 @@ final class NativeSettingsViewController: UIViewController {
         row.translatesAutoresizingMaskIntoConstraints = false
         row.isEnabled = isEnabled
         row.alpha = isEnabled ? 1 : 0.55
+        KarlNativeDesign.configurePressFeedback(row)
         row.addAction(UIAction { [weak self] _ in self?.onAction?(action, nil) }, for: .touchUpInside)
         let labels = makeLabels(title: title, detail: detail)
         let chevron = makeChevron()
@@ -287,11 +291,11 @@ final class NativeSettingsViewController: UIViewController {
         row.addSubview(chevron)
         NSLayoutConstraint.activate([
             row.heightAnchor.constraint(greaterThanOrEqualToConstant: detail.isEmpty ? 54 : 64),
-            labels.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: 18),
+            labels.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: KarlNativeDesign.Layout.cardInset),
             labels.trailingAnchor.constraint(equalTo: chevron.leadingAnchor, constant: -8),
             labels.topAnchor.constraint(equalTo: row.topAnchor, constant: 9),
             labels.bottomAnchor.constraint(equalTo: row.bottomAnchor, constant: -9),
-            chevron.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -18),
+            chevron.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -KarlNativeDesign.Layout.cardInset),
             chevron.centerYAnchor.constraint(equalTo: row.centerYAnchor)
         ])
         return row
@@ -302,10 +306,11 @@ final class NativeSettingsViewController: UIViewController {
         row.translatesAutoresizingMaskIntoConstraints = false
         row.isEnabled = isEnabled
         row.alpha = isEnabled ? 1 : 0.45
+        KarlNativeDesign.configurePressFeedback(row)
         row.addAction(UIAction { [weak self] _ in self?.showOptions(option, action: action) }, for: .touchUpInside)
 
         let titleLabel = makeText(title, size: 16, weight: .semibold, color: .label)
-        let valueLabel = makeText(value, size: 16, weight: .regular, color: karlBlue)
+        let valueLabel = makeText(value, size: 16, weight: .regular, color: KarlNativeDesign.Color.blue)
         valueLabel.textAlignment = .right
         let chevron = makeChevron()
         row.addSubview(titleLabel)
@@ -313,12 +318,12 @@ final class NativeSettingsViewController: UIViewController {
         row.addSubview(chevron)
         NSLayoutConstraint.activate([
             row.heightAnchor.constraint(equalToConstant: 56),
-            titleLabel.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: 18),
+            titleLabel.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: KarlNativeDesign.Layout.cardInset),
             titleLabel.centerYAnchor.constraint(equalTo: row.centerYAnchor),
             valueLabel.leadingAnchor.constraint(greaterThanOrEqualTo: titleLabel.trailingAnchor, constant: 12),
             valueLabel.trailingAnchor.constraint(equalTo: chevron.leadingAnchor, constant: -8),
             valueLabel.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-            chevron.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -18),
+            chevron.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -KarlNativeDesign.Layout.cardInset),
             chevron.centerYAnchor.constraint(equalTo: row.centerYAnchor)
         ])
         return row
@@ -330,43 +335,41 @@ final class NativeSettingsViewController: UIViewController {
         let toggle = UISwitch()
         toggle.translatesAutoresizingMaskIntoConstraints = false
         toggle.isOn = isOn
-        toggle.onTintColor = karlGreen
+        toggle.onTintColor = KarlNativeDesign.Color.green
         toggle.addAction(UIAction { [weak self] _ in self?.onAction?(action, nil) }, for: .valueChanged)
         row.addSubview(titleLabel)
         row.addSubview(toggle)
         NSLayoutConstraint.activate([
-            titleLabel.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: 18),
+            titleLabel.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: KarlNativeDesign.Layout.cardInset),
             titleLabel.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-            toggle.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -18),
+            toggle.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -KarlNativeDesign.Layout.cardInset),
             toggle.centerYAnchor.constraint(equalTo: row.centerYAnchor)
         ])
         return row
     }
 
-    private func makeFilledActionButton(title: String, color: UIColor, action: String, isEnabled: Bool = true) -> UIButton {
-        var configuration = UIButton.Configuration.filled()
-        configuration.title = title
-        configuration.baseBackgroundColor = color
-        configuration.baseForegroundColor = .white
-        configuration.cornerStyle = .capsule
-        configuration.contentInsets = NSDirectionalEdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16)
+    private func makeFilledActionButton(title: String, color: UIColor, action: String, isEnabled: Bool = true, isLoading: Bool = false) -> UIButton {
+        let configuration = KarlNativeDesign.filledActionConfiguration(
+            title: title,
+            color: color,
+            loading: isLoading
+        )
         let button = UIButton(configuration: configuration)
-        button.titleLabel?.font = .systemFont(ofSize: 17, weight: .bold)
+        KarlNativeDesign.configureActionTitle(button)
         button.isEnabled = isEnabled
         button.addAction(UIAction { [weak self] _ in self?.onAction?(action, nil) }, for: .touchUpInside)
         return button
     }
 
-    private func makeOutlinedActionButton(title: String, color: UIColor, action: String) -> UIButton {
-        var configuration = UIButton.Configuration.bordered()
-        configuration.title = title
-        configuration.baseForegroundColor = color
-        configuration.cornerStyle = .capsule
-        configuration.background.strokeColor = color.withAlphaComponent(0.35)
-        configuration.background.strokeWidth = 1
-        configuration.contentInsets = NSDirectionalEdgeInsets(top: 11, leading: 16, bottom: 11, trailing: 16)
+    private func makeOutlinedActionButton(title: String, color: UIColor, action: String, isEnabled: Bool = true, isLoading: Bool = false) -> UIButton {
+        let configuration = KarlNativeDesign.outlinedActionConfiguration(
+            title: title,
+            color: color,
+            loading: isLoading
+        )
         let button = UIButton(configuration: configuration)
-        button.titleLabel?.font = .systemFont(ofSize: 17, weight: .bold)
+        KarlNativeDesign.configureActionTitle(button)
+        button.isEnabled = isEnabled
         button.addAction(UIAction { [weak self] _ in self?.onAction?(action, nil) }, for: .touchUpInside)
         return button
     }

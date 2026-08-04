@@ -8,18 +8,16 @@ final class NativeWordsViewController: UIViewController {
     var onNavigate: ((String) -> Void)?
     var onWordAction: ((String, String) -> Void)?
     var onSearchAction: ((String, String) -> Void)?
-    private let karlBlue = UIColor(red: 0.16, green: 0.38, blue: 1.0, alpha: 1)
-
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = UIColor(red: 0.965, green: 0.969, blue: 0.973, alpha: 1)
+        view.backgroundColor = KarlNativeDesign.Color.appBackground
         scrollView.translatesAutoresizingMaskIntoConstraints = false
         scrollView.alwaysBounceVertical = true
         stackView.translatesAutoresizingMaskIntoConstraints = false
         stackView.axis = .vertical
         stackView.spacing = 12
         stackView.isLayoutMarginsRelativeArrangement = true
-        stackView.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 16, leading: 16, bottom: 28, trailing: 16)
+        stackView.directionalLayoutMargins = KarlNativeDesign.Layout.screenInsets
         view.addSubview(scrollView)
         scrollView.addSubview(stackView)
         NSLayoutConstraint.activate([
@@ -64,6 +62,7 @@ final class NativeWordsViewController: UIViewController {
             self?.onSearchAction?("search_query", field?.text ?? "")
         }, for: .editingChanged)
         let mode = UIButton(configuration: .bordered())
+        KarlNativeDesign.configurePressFeedback(mode)
         mode.configuration?.title = search["modeLabel"] as? String ?? ""
         mode.addAction(UIAction { [weak self] _ in self?.showSearchModes(search) }, for: .touchUpInside)
         let controls = UIStackView(arrangedSubviews: [field, mode])
@@ -109,7 +108,7 @@ final class NativeWordsViewController: UIViewController {
             empty.textAlignment = .center
             empty.numberOfLines = 0
             empty.backgroundColor = .systemBackground
-            empty.layer.cornerRadius = 14
+            empty.layer.cornerRadius = KarlNativeDesign.Layout.cardRadius
             empty.clipsToBounds = true
             empty.heightAnchor.constraint(equalToConstant: 112).isActive = true
             stackView.addArrangedSubview(empty)
@@ -120,15 +119,16 @@ final class NativeWordsViewController: UIViewController {
 
     private func makeHubItem(label: String, icon: String, action: String) -> UIControl {
         let control = UIControl()
+        KarlNativeDesign.configurePressFeedback(control)
         control.translatesAutoresizingMaskIntoConstraints = false
         control.backgroundColor = .systemBackground
-        control.layer.cornerRadius = 14
+        control.layer.cornerRadius = KarlNativeDesign.Layout.cardRadius
         control.layer.cornerCurve = .continuous
         control.heightAnchor.constraint(equalToConstant: 72).isActive = true
         control.addAction(UIAction { [weak self] _ in self?.onNavigate?(action) }, for: .touchUpInside)
         let image = UIImageView(image: UIImage(systemName: symbolName(for: icon)))
         image.translatesAutoresizingMaskIntoConstraints = false
-        image.tintColor = karlBlue
+        image.tintColor = KarlNativeDesign.Color.blue
         image.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 21, weight: .semibold)
         let title = UILabel()
         title.translatesAutoresizingMaskIntoConstraints = false
@@ -143,9 +143,9 @@ final class NativeWordsViewController: UIViewController {
         control.addSubview(title)
         control.addSubview(chevron)
         NSLayoutConstraint.activate([
-            image.leadingAnchor.constraint(equalTo: control.leadingAnchor, constant: 18), image.centerYAnchor.constraint(equalTo: control.centerYAnchor), image.widthAnchor.constraint(equalToConstant: 24),
+            image.leadingAnchor.constraint(equalTo: control.leadingAnchor, constant: KarlNativeDesign.Layout.cardInset), image.centerYAnchor.constraint(equalTo: control.centerYAnchor), image.widthAnchor.constraint(equalToConstant: 24),
             title.leadingAnchor.constraint(equalTo: image.trailingAnchor, constant: 14), title.trailingAnchor.constraint(equalTo: chevron.leadingAnchor, constant: -12), title.centerYAnchor.constraint(equalTo: control.centerYAnchor),
-            chevron.trailingAnchor.constraint(equalTo: control.trailingAnchor, constant: -18), chevron.centerYAnchor.constraint(equalTo: control.centerYAnchor)
+            chevron.trailingAnchor.constraint(equalTo: control.trailingAnchor, constant: -KarlNativeDesign.Layout.cardInset), chevron.centerYAnchor.constraint(equalTo: control.centerYAnchor)
         ])
         return control
     }
@@ -153,9 +153,10 @@ final class NativeWordsViewController: UIViewController {
     private func makeWordItem(_ item: [String: Any]) -> UIControl {
         let id = item["id"] as? String ?? ""
         let row = UIControl()
+        KarlNativeDesign.configurePressFeedback(row)
         row.translatesAutoresizingMaskIntoConstraints = false
         row.backgroundColor = .systemBackground
-        row.layer.cornerRadius = 14
+        row.layer.cornerRadius = KarlNativeDesign.Layout.cardRadius
         row.layer.cornerCurve = .continuous
         row.addAction(UIAction { [weak self] _ in self?.onWordAction?("word_detail", id) }, for: .touchUpInside)
         let title = UILabel()
@@ -180,7 +181,7 @@ final class NativeWordsViewController: UIViewController {
         row.addSubview(actions)
         NSLayoutConstraint.activate([
             row.heightAnchor.constraint(greaterThanOrEqualToConstant: 82),
-            title.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: 18), title.trailingAnchor.constraint(equalTo: actions.leadingAnchor, constant: -8), title.topAnchor.constraint(equalTo: row.topAnchor, constant: 14),
+            title.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: KarlNativeDesign.Layout.cardInset), title.trailingAnchor.constraint(equalTo: actions.leadingAnchor, constant: -8), title.topAnchor.constraint(equalTo: row.topAnchor, constant: 14),
             meta.leadingAnchor.constraint(equalTo: title.leadingAnchor), meta.trailingAnchor.constraint(equalTo: actions.leadingAnchor, constant: -8), meta.topAnchor.constraint(equalTo: title.bottomAnchor, constant: 4), meta.bottomAnchor.constraint(lessThanOrEqualTo: row.bottomAnchor, constant: -14),
             actions.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -10), actions.centerYAnchor.constraint(equalTo: row.centerYAnchor)
         ])
@@ -190,9 +191,10 @@ final class NativeWordsViewController: UIViewController {
     private func makeIconButton(_ symbol: String, action: String, id: String) -> UIButton {
         var config = UIButton.Configuration.plain()
         config.image = UIImage(systemName: symbol)
-        config.baseForegroundColor = karlBlue
+        config.baseForegroundColor = KarlNativeDesign.Color.blue
         config.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8)
         let button = UIButton(configuration: config)
+        KarlNativeDesign.configurePressFeedback(button, pressedScale: 0.90)
         button.addAction(UIAction { [weak self] _ in self?.onWordAction?(action, id) }, for: .touchUpInside)
         return button
     }

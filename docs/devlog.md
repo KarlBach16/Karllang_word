@@ -2,6 +2,47 @@
 
 > 정렬 규칙: 작업일지는 최신 날짜가 위로 오도록 작성한다. 새 항목은 이 안내 아래, 기존 항목보다 위쪽에 추가하고 같은 날짜의 기존 항목 순서는 유지한다.
 
+## 2026-08-04 - 네이티브 셸 화면 패리티 및 상호작용 보강
+
+### 화면 패리티 점검 및 복구
+
+- 네이티브 셸 전환 전후의 홈, 설정, 단어, 훈련소, Word Drop, 학습 및 완료 화면을 기능 단위로 대조한 `docs/native_shell_parity_audit.md`를 추가했다.
+- iOS 네이티브 학습 완료 화면에 요약/어려웠던 단어 영역의 배경색과 난이도별 색상 표시를 복구했다.
+- 완료 화면 액션을 `다시 시작` 전체 너비 버튼과 `어려운 단어 연습`/`공유 이미지` 반반 버튼 구조로 복구했다.
+- 훈련 대상, 훈련 모드, 단어 수, 시작 가능 상태와 학습 시작/로그인 로딩 및 비활성 상태가 네이티브 화면에 반영되도록 보강했다.
+- 따라쓰기 입력과 고스트 텍스트의 폰트 메트릭 및 위치 보정을 보호해 네이티브 셸 스타일 변경 시 정렬이 다시 깨지지 않도록 했다.
+
+### 공통 디자인 및 상호작용
+
+- iOS의 공통 색상, 카드, 버튼 및 눌림 효과를 `KarlNativeDesign.swift`로 정리했다.
+- Android의 같은 역할을 담당하는 `KarlNativeDesign.java`를 추가했다.
+- iOS 버튼과 선택 행에 축소/투명도 변화와 스프링 복귀를 적용해 터치 반응을 명확하게 했다.
+- Android 버튼에는 축소 효과와 시스템 ripple을 적용했다.
+- 설정, 단어, 훈련 및 학습의 네이티브 액션에서 기존 설정을 존중하는 햅틱 피드백이 발생하도록 웹 브리지와 연결했다.
+
+### Android 학습/훈련 네이티브 화면
+
+- Android에 `NativeTrainingView`와 `NativeStudyView`를 추가하고 `MainActivity`에서 훈련 설정, 학습 준비 및 학습 완료 상태를 네이티브 화면으로 라우팅했다.
+- 실제 문제 풀이, Cram, 세션 후 복습 및 Word Drop은 기존 JavaScript 학습 엔진과 WebView를 계속 사용하도록 경계를 유지했다.
+- Android `NativeChrome` 플러그인이 훈련/학습 payload를 받고 선택 및 실행 액션을 JavaScript로 되돌려 보내도록 확장했다.
+
+### 피드백 메일 및 브리지
+
+- 네이티브 설정 화면의 피드백 버튼이 숨겨진 DOM 클릭에 의존하지 않고 `openFeedbackMail()`을 직접 호출하도록 수정했다.
+- iOS/Android `NativeAppSettings` 플러그인에 외부 URL 열기 기능을 추가하고 `mailto:` 실행을 네이티브에서 우선 처리하도록 했다.
+- 네이티브 실행이 불가능한 환경에서는 기존 웹 URL 방식으로 fallback하도록 유지했다.
+
+### 문서 및 검증
+
+- `docs/native_shell_architecture.md`를 현재 iOS/Android 네이티브 셸 구조와 책임 경계에 맞춰 갱신했다.
+- `node --check`로 변경된 JavaScript 파일의 문법 검사를 통과했다.
+- `git diff --check`
+- `plutil -lint ios/App/App.xcodeproj/project.pbxproj`
+- `./gradlew :app:compileDebugJavaWithJavac :app:compileDebugKotlin`
+- `xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO build`
+- Android Gradle 컴파일과 iOS 시뮬레이터 대상 빌드가 성공했다.
+- 햅틱과 피드백 메일 앱 연결은 각 플랫폼 실기기에서 최종 확인이 필요하다.
+
 ## 2026-08-04 - 실사용자 리뷰 기반 독일어 명사 표기 수정
 
 ### 발견 경로와 원인

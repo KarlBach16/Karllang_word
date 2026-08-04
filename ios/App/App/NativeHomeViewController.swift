@@ -5,21 +5,18 @@ final class NativeHomeViewController: UIViewController {
     private let stackView = UIStackView()
     private var payload: [String: Any] = [:]
 
-    private let karlBlue = UIColor(red: 0.16, green: 0.38, blue: 1.0, alpha: 1)
-    private let karlGreen = UIColor(red: 0.0, green: 0.78, blue: 0.32, alpha: 1)
-
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = UIColor(red: 0.965, green: 0.969, blue: 0.973, alpha: 1)
+        view.backgroundColor = KarlNativeDesign.Color.appBackground
 
         scrollView.translatesAutoresizingMaskIntoConstraints = false
         scrollView.alwaysBounceVertical = true
 
         stackView.translatesAutoresizingMaskIntoConstraints = false
         stackView.axis = .vertical
-        stackView.spacing = 14
+        stackView.spacing = KarlNativeDesign.Layout.screenSpacing
         stackView.isLayoutMarginsRelativeArrangement = true
-        stackView.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 16, leading: 16, bottom: 28, trailing: 16)
+        stackView.directionalLayoutMargins = KarlNativeDesign.Layout.screenInsets
 
         view.addSubview(scrollView)
         scrollView.addSubview(stackView)
@@ -73,7 +70,7 @@ final class NativeHomeViewController: UIViewController {
             row.leadingAnchor.constraint(equalTo: wrapper.leadingAnchor, constant: 14),
             row.trailingAnchor.constraint(equalTo: wrapper.trailingAnchor, constant: -14),
             row.topAnchor.constraint(equalTo: wrapper.topAnchor, constant: 8),
-            row.bottomAnchor.constraint(equalTo: wrapper.bottomAnchor, constant: -18)
+            row.bottomAnchor.constraint(equalTo: wrapper.bottomAnchor, constant: -KarlNativeDesign.Layout.cardInset)
         ])
         card.addArrangedSubview(wrapper)
         stackView.addArrangedSubview(card)
@@ -98,7 +95,7 @@ final class NativeHomeViewController: UIViewController {
         let card = UIStackView()
         card.axis = .vertical
         card.backgroundColor = .systemBackground
-        card.layer.cornerRadius = 14
+        card.layer.cornerRadius = KarlNativeDesign.Layout.cardRadius
         card.layer.cornerCurve = .continuous
         card.clipsToBounds = true
 
@@ -110,9 +107,9 @@ final class NativeHomeViewController: UIViewController {
         let header = UIView()
         header.addSubview(titleLabel)
         NSLayoutConstraint.activate([
-            titleLabel.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 18),
-            titleLabel.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -18),
-            titleLabel.topAnchor.constraint(equalTo: header.topAnchor, constant: 18),
+            titleLabel.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: KarlNativeDesign.Layout.cardInset),
+            titleLabel.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -KarlNativeDesign.Layout.cardInset),
+            titleLabel.topAnchor.constraint(equalTo: header.topAnchor, constant: KarlNativeDesign.Layout.cardInset),
             titleLabel.bottomAnchor.constraint(equalTo: header.bottomAnchor, constant: -8)
         ])
         card.addArrangedSubview(header)
@@ -130,7 +127,7 @@ final class NativeHomeViewController: UIViewController {
         labelView.textColor = today ? .label : .secondaryLabel
         let dot = UIView()
         dot.translatesAutoresizingMaskIntoConstraints = false
-        dot.backgroundColor = attended ? karlGreen : UIColor.systemGray5
+        dot.backgroundColor = attended ? KarlNativeDesign.Color.green : UIColor.systemGray5
         dot.layer.cornerRadius = 7
         NSLayoutConstraint.activate([
             dot.widthAnchor.constraint(equalToConstant: 14),
@@ -161,7 +158,7 @@ final class NativeHomeViewController: UIViewController {
         track.layer.cornerRadius = 5
         let fill = UIView()
         fill.translatesAutoresizingMaskIntoConstraints = false
-        fill.backgroundColor = karlGreen
+        fill.backgroundColor = KarlNativeDesign.Color.green
         fill.layer.cornerRadius = 5
         track.addSubview(fill)
         let width = fill.widthAnchor.constraint(equalTo: track.widthAnchor, multiplier: max(0, min(1, percent)))
@@ -178,13 +175,13 @@ final class NativeHomeViewController: UIViewController {
         row.addSubview(track)
         NSLayoutConstraint.activate([
             row.heightAnchor.constraint(equalToConstant: 72),
-            name.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: 18),
+            name.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: KarlNativeDesign.Layout.cardInset),
             name.topAnchor.constraint(equalTo: row.topAnchor, constant: 10),
-            countLabel.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -18),
+            countLabel.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -KarlNativeDesign.Layout.cardInset),
             countLabel.centerYAnchor.constraint(equalTo: name.centerYAnchor),
             countLabel.leadingAnchor.constraint(greaterThanOrEqualTo: name.trailingAnchor, constant: 12),
-            track.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: 18),
-            track.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -18),
+            track.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: KarlNativeDesign.Layout.cardInset),
+            track.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -KarlNativeDesign.Layout.cardInset),
             track.bottomAnchor.constraint(equalTo: row.bottomAnchor, constant: -12)
         ])
         return row
@@ -198,8 +195,8 @@ final class NativeHomeViewController: UIViewController {
         holder.addSubview(line)
         NSLayoutConstraint.activate([
             holder.heightAnchor.constraint(equalToConstant: 1 / UIScreen.main.scale),
-            line.leadingAnchor.constraint(equalTo: holder.leadingAnchor, constant: 18),
-            line.trailingAnchor.constraint(equalTo: holder.trailingAnchor, constant: -18),
+            line.leadingAnchor.constraint(equalTo: holder.leadingAnchor, constant: KarlNativeDesign.Layout.cardInset),
+            line.trailingAnchor.constraint(equalTo: holder.trailingAnchor, constant: -KarlNativeDesign.Layout.cardInset),
             line.centerYAnchor.constraint(equalTo: holder.centerYAnchor),
             line.heightAnchor.constraint(equalToConstant: 1 / UIScreen.main.scale)
         ])
