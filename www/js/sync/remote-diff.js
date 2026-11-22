@@ -371,6 +371,10 @@ function getSyncErrorStatus(error) {
 // "Check sync" reads and compares first. It never uploads just because it was
 // pressed; see evaluateRemoteSyncStateUnlocked for when a push is safe.
 async function runManualRemoteSyncCheck() {
+  if (navigator.onLine === false) {
+    setAccountSyncStatus("account.offline", offlineAccountMessage());
+    return null;
+  }
   const context = captureSyncContext();
   if (!context.userId) return null;
 

@@ -73,6 +73,11 @@ function bindAuthDeepLinkHandler() {
 function bindAuthControls() {
   if (AUTH_CONTROLS_READY) return;
   AUTH_CONTROLS_READY = true;
+  window.addEventListener("offline", renderAuthState);
+  window.addEventListener("online", () => {
+    renderAuthState();
+    scheduleRemoteLocalDiffCheck("online", { immediate: true });
+  });
 
   if (DOM.accountGoogleLoginBtn) {
     DOM.accountGoogleLoginBtn.addEventListener("click", () => {
@@ -198,7 +203,15 @@ async function refreshAuthState() {
   return AUTH_STATE;
 }
 
+function offlineAccountMessage() {
+  return trKey("account.offline", "Offline. Reconnect to sign in or sync and try again.");
+}
+
 async function signInWithProvider(provider) {
+  if (navigator.onLine === false) {
+    window.alert(offlineAccountMessage());
+    return;
+  }
   const client = getSupabaseClient();
   if (!client?.auth?.signInWithOAuth) {
     console.warn("[auth] Supabase auth is unavailable.");
@@ -459,6 +472,8 @@ function renderAuthState() {
       "Learning data is stored on this device.",
     );
   }
+
+  if (navigator.onLine === false) DOM.accountStatusDetail.textContent = offlineAccountMessage();
 
   if (DOM.accountGoogleLoginBtn) {
     DOM.accountGoogleLoginBtn.hidden = AUTH_STATE.signedIn;

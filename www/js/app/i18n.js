@@ -103,6 +103,7 @@ const I18N_KEYS = {
   "account.sync_other_account_detail": "account_sync_other_account_detail",
   "account.sync_both_changed_detail": "account_sync_both_changed_detail",
   "account.sync_remote_newer_detail": "account_sync_remote_newer_detail",
+  "account.offline": "account_offline",
   "account.sync_failed": "account_sync_failed",
   "account.sync_partial": "account_sync_partial",
   "account.sync_storage_failed": "account_sync_storage_failed",
