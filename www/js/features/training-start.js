@@ -240,14 +240,11 @@ function handleTrainingStart() {
 }
 
 function belongsToCurrentStudyLang(word) {
-  if (!word) return false;
-  const study = SETTINGS.studyLang || "de";
+  if (!word || !word.lemma) return false;
+  const study = (SETTINGS.studyLang || "de").toLowerCase();
 
-  // 새 스키마: 원본 학습 언어는 lemma, 나머지는 meanings를 확인한다.
-  if (study === "de") {
-    return !!word.lemma;
-  }
-
-  // 다른 언어: meanings에 해당 언어 있는지 확인
-  return !!(word.meanings && word.meanings[study]);
+  // 원어는 word.lang과 lemma로 판정한다. meanings는 번역용이라 원어 키가 없을 수 있다
+  // (예: 폴란드어 데이터에는 meanings.pl이 없다). 현재 13개 언어 데이터는 모두
+  // lang/lemma를 갖고 있어 legacy fallback은 두지 않는다.
+  return String(word.lang || "").toLowerCase() === study;
 }
