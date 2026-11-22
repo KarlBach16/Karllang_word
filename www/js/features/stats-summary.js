@@ -180,6 +180,7 @@ function saveStats(statsForCurrentLang) {
   base[lang] = {
     totalReviewed: statsForCurrentLang.totalReviewed || 0,
     newLearned: statsForCurrentLang.newLearned || 0,
+    lastStudiedAt: Date.now(),
   };
 
   safeSet(STORAGE_KEYS.STATS, JSON.stringify(base));
@@ -188,7 +189,7 @@ function saveStats(statsForCurrentLang) {
   }
 }
 
-function getEmptyDailySummary(day = nowDay()) {
+function getEmptyDailySummary(day = getLocalDateKey()) {
   return {
     day,
     total: 0,
@@ -206,7 +207,7 @@ function getEmptyDailySummary(day = nowDay()) {
 
 function getDailySummary() {
   const lang = getCurrentStudyLang();
-  const today = nowDay();
+  const today = getLocalDateKey();
   const raw = safeGet(STORAGE_KEYS.DAILY_SUMMARY);
 
   if (!raw) return getEmptyDailySummary(today);
@@ -214,7 +215,11 @@ function getDailySummary() {
   try {
     const parsed = JSON.parse(raw);
     const byLang = parsed && parsed[lang];
-    if (!byLang || byLang.day !== today) {
+    // Old summaries only carry a UTC calendar day, without an event time.
+    const day = Number.isSafeInteger(byLang?.day) && byLang.day >= 0 && byLang.day < 100000
+      ? new Date(byLang.day * 86400000).toISOString().slice(0, 10)
+      : byLang?.day;
+    if (!byLang || day !== today) {
       return getEmptyDailySummary(today);
     }
 
@@ -245,7 +250,7 @@ function saveDailySummary(summary) {
   }
 
   base[lang] = {
-    ...getEmptyDailySummary(summary.day || nowDay()),
+    ...getEmptyDailySummary(summary.day || getLocalDateKey()),
     ...summary,
   };
   safeSet(STORAGE_KEYS.DAILY_SUMMARY, JSON.stringify(base));

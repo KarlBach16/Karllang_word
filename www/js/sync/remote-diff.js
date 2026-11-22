@@ -60,7 +60,7 @@ function normalizeLanguageStatsForDiff(row) {
     study_lang: row.study_lang,
     total_reviewed: toSyncInteger(row.total_reviewed),
     new_learned: toSyncInteger(row.new_learned),
-    last_studied_at: toSyncInteger(row.last_studied_at),
+    last_studied_at: normalizeLastStudyTime(row.last_studied_at),
   };
 }
 

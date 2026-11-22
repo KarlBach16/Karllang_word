@@ -71,28 +71,11 @@ function getSyncWordIdsForLang(lang, srsByLang, wordStatsByLang) {
   return Array.from(ids).sort();
 }
 
-function getLastStudiedAtForLang(lang, srsByLang, wordStatsByLang) {
-  let latest = 0;
-  const srs = srsByLang[lang] || {};
-  const stats = wordStatsByLang[lang] || {};
-
-  Object.values(srs).forEach((state) => {
-    latest = Math.max(
-      latest,
-      toSyncInteger(state.lastReviewed),
-      toSyncInteger(state.nextDue),
-    );
-  });
-
-  Object.values(stats).forEach((entry) => {
-    latest = Math.max(
-      latest,
-      toSyncInteger(entry.lastWrongAt),
-      toSyncInteger(entry.lastHardAt),
-    );
-  });
-
-  return latest;
+// Legacy last_studied_at could contain an SRS day (including a future due
+// date). Without a recorded event timestamp its time is unknown, encoded as 0.
+function normalizeLastStudyTime(value) {
+  const millis = toSyncInteger(value);
+  return millis >= Date.UTC(2000, 0, 1) ? millis : 0;
 }
 
 function mapLocalWordProgressRows(userId) {
@@ -145,12 +128,13 @@ function mapLocalLanguageStatsRows(userId) {
     const stats = statsByLang[lang] || {};
     const totalReviewed = toSyncInteger(stats.totalReviewed);
     const newLearned = toSyncInteger(stats.newLearned);
-    const lastStudiedAt = Math.max(
-      toSyncInteger(stats.lastStudiedAt),
-      getLastStudiedAtForLang(lang, srsByLang, wordStatsByLang),
-    );
+    let lastStudiedAt = normalizeLastStudyTime(stats.lastStudiedAt);
+    for (const entry of Object.values(wordStatsByLang[lang] || {})) {
+      lastStudiedAt = Math.max(lastStudiedAt,
+        normalizeLastStudyTime(entry.lastWrongAt), normalizeLastStudyTime(entry.lastHardAt));
+    }
 
-    if (!totalReviewed && !newLearned && !lastStudiedAt) return;
+    if (!totalReviewed && !newLearned && !lastStudiedAt && !srsByLang[lang] && !statsByLang[lang]) return;
 
     rows.push({
       user_id: userId,
