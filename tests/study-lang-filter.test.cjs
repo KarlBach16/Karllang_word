@@ -30,7 +30,7 @@ function createStudyContext() {
     trainingSourceHard: { classList: classList(false) },
     trainingSourceBookmark: { classList: classList(true) },
     trainingCountSelect: { value: "10" },
-    trainingSummary: { style: {}, textContent: "" },
+    trainingSummary: { dataset: {}, style: {}, textContent: "" },
   };
   const calls = [];
   const context = vm.createContext({

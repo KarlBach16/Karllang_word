@@ -152,17 +152,15 @@ function attachEvents() {
   }
 
   if (DOM.answerInput) {
-    DOM.answerInput.addEventListener("input", scheduleAnswerInputAutoSubmitCheck);
+    DOM.answerInput.addEventListener("input", checkAnswerInputAutoSubmit);
     DOM.answerInput.addEventListener("compositionstart", () => {
+      clearTimeout(answerCompositionTimer);
       ANSWER_INPUT_COMPOSING = true;
     });
-    DOM.answerInput.addEventListener("compositionend", () => {
-      ANSWER_INPUT_COMPOSING = false;
-      scheduleAnswerInputAutoSubmitCheck();
-    });
+    DOM.answerInput.addEventListener("compositionend", finishAnswerComposition);
     DOM.answerInput.addEventListener("keydown", (e) => {
       if (
-        e.key === "Enter" &&
+        e.key === "Enter" && !e.isComposing && !ANSWER_INPUT_COMPOSING && e.keyCode !== 229 &&
         APP_STATE.phase === "QUESTION" &&
         (SETTINGS.mode === "typing" || SETTINGS.mode === "copy")
       ) {

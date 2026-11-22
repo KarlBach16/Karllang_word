@@ -51,7 +51,7 @@ function showEndStats() {
   }
 
   const isTypingSession = APP_STATE.sessionMode === "typing";
-  const countUnit = CURRENT_LANG === "en" ? "" : "개";
+  const countUnit = CURRENT_LANG === "ko" ? "개" : "";
   const renderSummaryLine = (el, label, value, valueClass = "") => {
     if (!el) return;
     el.className = "end-line";

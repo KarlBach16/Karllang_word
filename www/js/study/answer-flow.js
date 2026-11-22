@@ -418,6 +418,7 @@ function advanceTrainingStep() {
       showReadyState();
       showView("training");
       if (DOM.trainingSummary) {
+        DOM.trainingSummary.dataset.tone = "success";
         DOM.trainingSummary.style.color = "#16a34a";
         DOM.trainingSummary.textContent = trKey(
           "training.done_simple",
@@ -463,6 +464,7 @@ function advanceTrainingStep() {
       showReadyState();
       showView("training");
       if (DOM.trainingSummary) {
+        DOM.trainingSummary.dataset.tone = "warning";
         DOM.trainingSummary.style.color = "#e11d48";
         DOM.trainingSummary.textContent =
           pack.training_no_words || "훈련할 단어가 없습니다.";
@@ -493,6 +495,7 @@ function advanceTrainingStep() {
         showView("training");
 
         if (DOM.trainingSummary) {
+          DOM.trainingSummary.dataset.tone = "success";
           DOM.trainingSummary.style.color = "#16a34a";
           DOM.trainingSummary.textContent =
             pack.training_done ||
@@ -544,6 +547,7 @@ function advanceTrainingStep() {
     showReadyState();
     showView("training");
     if (DOM.trainingSummary) {
+      DOM.trainingSummary.dataset.tone = "success";
       DOM.trainingSummary.style.color = "#16a34a";
       DOM.trainingSummary.textContent = trKey(
         "training.done_simple",
@@ -566,6 +570,7 @@ function advanceTrainingStep() {
     showReadyState();
     showView("training");
     if (DOM.trainingSummary) {
+      DOM.trainingSummary.dataset.tone = "success";
       DOM.trainingSummary.style.color = "#16a34a";
       DOM.trainingSummary.textContent = trKey(
         "training.done_simple",
@@ -646,7 +651,7 @@ function handleConfirm() {
       target = speakText.trim();
     }
 
-    if (userInput !== target) {
+    if (normalizeCopyAnswer(userInput) !== normalizeCopyAnswer(target)) {
       // 🔹 따라쓰기 오타: 약한 피드백 + 카드 빨간색
       //    (applyAnswerEffect(false)가 에러 햅틱 + card-wrong 클래스 처리)
       applyAnswerEffect(false);

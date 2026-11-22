@@ -67,6 +67,14 @@ final class NativeStudyView extends ScrollView {
             LayoutParams.WRAP_CONTENT
         ));
 
+        String feedback = payload.optString("feedback", "");
+        if (!feedback.isEmpty()) {
+            int color = "warning".equals(payload.optString("feedbackTone")) ? KarlNativeDesign.WARNING : KarlNativeDesign.LABEL;
+            TextView message = text(feedback, 15, color);
+            message.setGravity(Gravity.CENTER);
+            startCard.addView(message);
+        }
+
         View startButton = makeActionButton(
             payload.optString("startLabel", ""),
             KarlNativeDesign.GREEN,

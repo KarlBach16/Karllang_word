@@ -277,6 +277,14 @@ final class NativeStudyViewController: UIViewController {
         )
 
         content.addArrangedSubview(prompt)
+        if let message = payload["feedback"] as? String, !message.isEmpty {
+            let feedback = UILabel()
+            feedback.numberOfLines = 0
+            feedback.textAlignment = .center
+            feedback.textColor = payload["feedbackTone"] as? String == "warning" ? KarlNativeDesign.Color.warning : .label
+            feedback.text = message
+            content.addArrangedSubview(feedback)
+        }
         content.addArrangedSubview(startButton)
         card.addSubview(content)
         NSLayoutConstraint.activate([

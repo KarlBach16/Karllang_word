@@ -653,6 +653,7 @@ function startWordDrop() {
   const pools = buildWordDropPools();
   if (!pools.allWords.length) {
     if (DOM.trainingSummary) {
+      DOM.trainingSummary.dataset.tone = "warning";
       DOM.trainingSummary.style.color = "#e11d48";
       DOM.trainingSummary.textContent = "Word Drop에 사용할 단어가 없습니다.";
     }

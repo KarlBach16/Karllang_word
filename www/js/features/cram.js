@@ -200,7 +200,7 @@ function handleCramSubmit() {
   const pack = t() || {};
 
   // ✅ 1) 정답인 경우: 기존 로직 그대로
-  if (value && value === targetText) {
+  if (value && normalizeCopyAnswer(value) === normalizeCopyAnswer(targetText)) {
     TRAINING_CRAM_GIVEUP_ARMED = false; // 이 단어는 정상 마무리
 
     applyAnswerEffect(true);
@@ -306,6 +306,7 @@ function completeCramTrainingSession() {
   showView("training");
 
   if (DOM.trainingSummary) {
+    DOM.trainingSummary.dataset.tone = "success";
     DOM.trainingSummary.style.color = "#16a34a";
     DOM.trainingSummary.textContent = trKey(
       "training.done_simple",

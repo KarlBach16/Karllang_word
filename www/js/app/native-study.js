@@ -97,6 +97,8 @@ function getNativeStudyPayload() {
       APP_STATE.phase === "READY" &&
       !TRAINING_MODE_ACTIVE,
     ...getNativeStudyFinishedPayload(),
+    feedback: DOM.feedback?.textContent?.trim() || "",
+    feedbackTone: DOM.feedback?.textContent?.trim() ? "warning" : "default",
     prompt: DOM.questionDisplay?.textContent?.trim() || "",
     startLabel: DOM.mainBtn?.textContent?.trim() || "",
     startDisabled: startState.disabled,
@@ -170,6 +172,9 @@ function initNativeStudyBridge() {
   if (DOM.mainBtn && typeof MutationObserver !== "undefined") {
     NATIVE_STUDY_OBSERVER = new MutationObserver(() => {
       scheduleNativeChromeUpdate({ force: true });
+    });
+    if (DOM.feedback) NATIVE_STUDY_OBSERVER.observe(DOM.feedback, {
+      childList: true, characterData: true, subtree: true,
     });
     NATIVE_STUDY_OBSERVER.observe(DOM.mainBtn, {
       attributes: true,

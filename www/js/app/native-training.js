@@ -4,13 +4,6 @@ let NATIVE_TRAINING_LISTENER_READY = false;
 
 function getNativeTrainingPayload() {
   const selected = (button) => button?.classList.contains("is-on") === true;
-  const summaryColor = (DOM.trainingSummary?.style.color || "").toLowerCase();
-  const summaryTone =
-    summaryColor.includes("e11d48") || summaryColor.includes("d32f2f")
-      ? "warning"
-      : summaryColor.includes("16a34a")
-        ? "success"
-        : "default";
   const optionPayload = (select) => ({
     value: select?.value || "",
     options: Array.from(select?.options || []).map((option) => ({ value: option.value, label: option.textContent?.trim() || option.value })),
@@ -30,7 +23,7 @@ function getNativeTrainingPayload() {
     startLabel: DOM.trainingStartBtn?.textContent?.trim() || "",
     startDisabled: DOM.trainingStartBtn?.disabled === true,
     status: DOM.trainingSummary?.textContent?.trim() || "",
-    statusTone: summaryTone,
+    statusTone: DOM.trainingSummary?.dataset.tone || "default",
   };
 }
 

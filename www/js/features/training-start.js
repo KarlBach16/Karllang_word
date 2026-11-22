@@ -31,6 +31,7 @@ function handleTrainingStart() {
 
     if (DOM.trainingSummary) {
       DOM.trainingSummary.textContent = msg;
+      DOM.trainingSummary.dataset.tone = "warning";
       DOM.trainingSummary.style.color = "#e11d48"; // 경고색 유지
     } else {
       alert(msg);
@@ -40,6 +41,7 @@ function handleTrainingStart() {
 
   // 기본 상태로 리셋
   if (DOM.trainingSummary) {
+    DOM.trainingSummary.dataset.tone = "default";
     DOM.trainingSummary.style.color = "#6b7280";
     DOM.trainingSummary.textContent = "";
   }
@@ -132,6 +134,7 @@ function handleTrainingStart() {
 
     if (DOM.trainingSummary) {
       DOM.trainingSummary.textContent = msg;
+      DOM.trainingSummary.dataset.tone = "warning";
       DOM.trainingSummary.style.color = "#e11d48";
     } else {
       alert(msg);
@@ -228,6 +231,7 @@ function handleTrainingStart() {
   });
 
   if (DOM.trainingSummary) {
+    DOM.trainingSummary.dataset.tone = "default";
     DOM.trainingSummary.style.color = "#6b7280";
     DOM.trainingSummary.textContent =
       `깜지 모드: ${words.length}개 단어를 ` +
