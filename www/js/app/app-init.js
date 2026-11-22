@@ -1,11 +1,25 @@
 // App initialization and first-screen bootstrap.
 
+function showSyncRecoveryScreen() {
+  const message = document.createElement("p");
+  const retry = document.createElement("button");
+  const korean = (navigator.language || "").startsWith("ko");
+  message.textContent = korean ? "학습 기록 복구가 필요합니다. 저장 공간을 확보한 후 다시 시도하세요." :
+    "Learning data recovery is pending. Free some storage, then retry.";
+  retry.textContent = korean ? "복구 다시 시도" : "Retry recovery";
+  retry.onclick = () => window.location.reload();
+  document.body.replaceChildren(message, retry);
+}
+
 function init() {
   // 1. 기존 앱 공통 초기화 -----------------------------
   cleanupLegacyWebCaches();
   cacheDOM();
   updateRuntimeChromeClass();
-  loadSettings();
+  if (loadSettings() === false) {
+    showSyncRecoveryScreen();
+    return false;
+  }
   initSupabaseClient();
   syncAppViewportHeight();
   initNativeChrome();
@@ -41,7 +55,7 @@ document.addEventListener("DOMContentLoaded", () => {
   prepareIntroVisual();
 
   // 1) 공통 초기화 (DOM 캐시, 이벤트 바인딩, 번역 적용 등)
-  init();
+  if (init() === false) return;
 
   window.addEventListener("resize", syncAppViewportHeight);
   window.addEventListener("orientationchange", syncAppViewportHeight);

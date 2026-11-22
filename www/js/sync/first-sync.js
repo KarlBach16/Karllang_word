@@ -1,10 +1,17 @@
-// First sync choice UI. No automatic overwrite is performed.
+// Sync choice UI. No automatic overwrite is performed.
+//
+// "Upload this device" is a device-priority merge: rows this device has replace
+// the same rows in the cloud, and rows that exist only in the cloud are kept
+// there. "Download cloud data" backs up this device, then replaces its learning
+// data with the cloud copy.
 
 let FIRST_SYNC_CONTROLS_READY = false;
-let FIRST_SYNC_REFRESH_PROMISE = null;
 let FIRST_SYNC_PANEL_MODE = "first";
 let FIRST_SYNC_DETAIL_KEY = "account.sync_conflict_detail";
 let FIRST_SYNC_DETAIL_FALLBACK = "Choose how to sync your learning data.";
+let FIRST_SYNC_SHOW_HINT = false;
+let FIRST_SYNC_CHOICE = null;
+let FIRST_SYNC_ACTION_RUNNING = false;
 
 function countLocalSyncData(snapshot) {
   const data = snapshot || {};
@@ -30,11 +37,18 @@ function setFirstSyncPanelVisible(visible) {
   }
 }
 
-function setFirstSyncPanelText(detailKey, fallback) {
+function setFirstSyncPanelText(detailKey, fallback, options = {}) {
   FIRST_SYNC_DETAIL_KEY = detailKey;
   FIRST_SYNC_DETAIL_FALLBACK = fallback;
+  FIRST_SYNC_SHOW_HINT = options.hint === true;
   if (DOM.accountSyncDetail) {
-    DOM.accountSyncDetail.textContent = trKey(detailKey, fallback);
+    const detail = trKey(detailKey, fallback);
+    DOM.accountSyncDetail.textContent = FIRST_SYNC_SHOW_HINT
+      ? `${detail} ${trKey(
+          "account.sync_choice_hint",
+          "Upload replaces matching cloud records and keeps cloud-only records. Download backs up this device first.",
+        )}`
+      : detail;
   }
   if (DOM.accountSyncUploadBtn) {
     DOM.accountSyncUploadBtn.textContent = trKey(
@@ -51,7 +65,9 @@ function setFirstSyncPanelText(detailKey, fallback) {
 }
 
 function refreshFirstSyncPanelTranslations() {
-  setFirstSyncPanelText(FIRST_SYNC_DETAIL_KEY, FIRST_SYNC_DETAIL_FALLBACK);
+  setFirstSyncPanelText(FIRST_SYNC_DETAIL_KEY, FIRST_SYNC_DETAIL_FALLBACK, {
+    hint: FIRST_SYNC_SHOW_HINT,
+  });
 }
 
 function setFirstSyncActionsVisible({ upload = true, download = true } = {}) {
@@ -85,129 +101,207 @@ function bindFirstSyncControls() {
   }
 }
 
+function hideSyncChoice() {
+  FIRST_SYNC_CHOICE = null;
+  FIRST_SYNC_PANEL_MODE = "first";
+  setFirstSyncPanelVisible(false);
+}
+
+function resetFirstSyncPanelState() {
+  FIRST_SYNC_ACTION_RUNNING = false;
+  hideSyncChoice();
+  setFirstSyncButtonsDisabled(false);
+}
+
+// Re-evaluates sync state for the signed-in user (or hides the panel when
+// signed out). The panel is shown by the evaluation when a choice is needed.
 async function refreshFirstSyncPanel() {
   bindFirstSyncControls();
 
-  const userId = getCurrentAuthUserId();
-  if (!userId) {
-    FIRST_SYNC_PANEL_MODE = "first";
-    setFirstSyncPanelVisible(false);
+  if (!getCurrentAuthUserId()) {
+    resetFirstSyncPanelState();
     return null;
   }
 
-  if (FIRST_SYNC_PANEL_MODE === "post_migration") {
+  try {
+    return await checkRemoteLocalSyncDiff({ reason: "refresh" });
+  } catch (error) {
+    console.warn("[sync] sync status check failed.", error);
     return null;
   }
+}
 
-  if (FIRST_SYNC_REFRESH_PROMISE) return FIRST_SYNC_REFRESH_PROMISE;
-
+function showFirstSyncChoice({ localCount, remoteCount, otherOwner, remoteRevision }) {
+  bindFirstSyncControls();
   FIRST_SYNC_PANEL_MODE = "first";
-  setFirstSyncPanelText("account.sync_checking", "Checking sync data...");
-  setFirstSyncActionsVisible({ upload: true, download: true });
-  setFirstSyncButtonsDisabled(true);
-  setFirstSyncPanelVisible(false);
+  FIRST_SYNC_CHOICE = { kind: "first", remoteRevision };
 
-  FIRST_SYNC_REFRESH_PROMISE = (async () => {
-    try {
-      const localSnapshot = buildLocalSyncSnapshot(userId);
-      const remoteSnapshot = await fetchRemoteSyncSnapshot(userId);
-
-      const localCount = countLocalSyncData(localSnapshot);
-      const remoteCount = countRemoteSyncData(remoteSnapshot);
-      const firstDone = remoteSnapshot.syncMeta?.first_migration_completed === true;
-
-      if (firstDone) {
-        if (FIRST_SYNC_PANEL_MODE !== "post_migration") {
-          setFirstSyncPanelVisible(false);
-        }
-        return { localCount, remoteCount, firstDone };
-      }
-
-      if (localCount > 0 && remoteCount > 0) {
-        setFirstSyncPanelText(
-          "account.sync_conflict_detail",
-          "Choose which learning data to keep for the first sync.",
-        );
-        setFirstSyncActionsVisible({ upload: true, download: true });
-        setFirstSyncButtonsDisabled(false);
-        setFirstSyncPanelVisible(true);
-      } else if (localCount > 0) {
-        setFirstSyncPanelText(
-          "account.sync_upload_detail",
-          "Upload this device's learning data to the cloud.",
-        );
-        setFirstSyncActionsVisible({ upload: true, download: false });
-        setFirstSyncButtonsDisabled(false);
-        setFirstSyncPanelVisible(true);
-      } else if (remoteCount > 0) {
-        setFirstSyncPanelText(
-          "account.sync_download_detail",
-          "Download cloud learning data to this device.",
-        );
-        setFirstSyncActionsVisible({ upload: false, download: true });
-        setFirstSyncButtonsDisabled(false);
-        setFirstSyncPanelVisible(true);
-      } else {
-        setFirstSyncPanelVisible(false);
-      }
-
-      return { localCount, remoteCount, firstDone };
-    } catch (error) {
-      console.warn("[sync] first sync status check failed.", error);
-      if (FIRST_SYNC_PANEL_MODE !== "post_migration") {
-        setFirstSyncPanelVisible(false);
-      }
-      return null;
-    } finally {
-      FIRST_SYNC_REFRESH_PROMISE = null;
-    }
-  })();
-
-  return FIRST_SYNC_REFRESH_PROMISE;
-}
-
-async function runFirstSyncUpload() {
-  setFirstSyncButtonsDisabled(true);
-  setFirstSyncPanelText("account.sync_working", "Syncing...");
-  const summary = await pushLocalSyncSnapshot(undefined, {
-    markFirstComplete: FIRST_SYNC_PANEL_MODE !== "first" ? false : undefined,
-  });
-  setFirstSyncPanelText("account.sync_done", "Sync complete.");
-  setFirstSyncPanelVisible(false);
-  resetRemoteLocalDiffState();
-  return summary;
-}
-
-async function runFirstSyncDownload() {
-  setFirstSyncButtonsDisabled(true);
-  setFirstSyncPanelText("account.sync_working", "Syncing...");
-  const userId = getCurrentAuthUserId();
-  if (!userId) return null;
-  const remoteSnapshot = await fetchRemoteSyncSnapshot(userId);
-  const preview = buildRemoteLocalPreview(remoteSnapshot);
-  const summary = applyRemoteLocalPreview(preview);
-  const client = getSupabaseClient();
-  if (client?.from && userId) {
-    if (FIRST_SYNC_PANEL_MODE === "first") {
-      await markFirstLocalPushComplete(client, userId);
-    } else {
-      await markSyncPullComplete(client, userId);
-    }
+  if (localCount > 0 && remoteCount > 0) {
+    setFirstSyncPanelText(
+      otherOwner ? "account.sync_other_account_detail" : "account.sync_conflict_detail",
+      otherOwner
+        ? "This device has learning data from another account. Choose which data to keep."
+        : "Choose which learning data to keep for the first sync.",
+      { hint: true },
+    );
+    setFirstSyncActionsVisible({ upload: true, download: true });
+  } else if (localCount > 0) {
+    setFirstSyncPanelText(
+      otherOwner ? "account.sync_other_account_detail" : "account.sync_upload_detail",
+      otherOwner
+        ? "This device has learning data from another account. Choose which data to keep."
+        : "Upload this device's learning data to the cloud.",
+    );
+    setFirstSyncActionsVisible({ upload: true, download: false });
+  } else {
+    setFirstSyncPanelText(
+      "account.sync_download_detail",
+      "Download cloud learning data to this device.",
+    );
+    setFirstSyncActionsVisible({ upload: false, download: true });
   }
-  setFirstSyncPanelText("account.sync_done", "Sync complete.");
-  setFirstSyncPanelVisible(false);
-  resetRemoteLocalDiffState();
-  return summary;
+  setFirstSyncButtonsDisabled(FIRST_SYNC_ACTION_RUNNING);
+  setFirstSyncPanelVisible(true);
 }
 
-function showPostMigrationSyncChoice(remoteSnapshot) {
+const SYNC_CHOICE_TEXT = {
+  unlinked: [
+    "account.sync_changed_detail",
+    "Cloud data differs from this device. Choose which data to keep.",
+  ],
+  other_account: [
+    "account.sync_other_account_detail",
+    "This device has learning data from another account. Choose which data to keep.",
+  ],
+  conflict: [
+    "account.sync_both_changed_detail",
+    "Learning data changed on this device and on another device. Choose which data to keep.",
+  ],
+  remote_newer: [
+    "account.sync_remote_newer_detail",
+    "Another device saved newer learning data. Download it to this device.",
+  ],
+};
+
+function showPostMigrationSyncChoice({ kind = "unlinked", remoteRevision = null } = {}) {
   bindFirstSyncControls();
   FIRST_SYNC_PANEL_MODE = "post_migration";
-  setFirstSyncPanelText(
-    "account.sync_changed_detail",
-    "Cloud learning data is different from this device. Choose which data to keep.",
-  );
+  FIRST_SYNC_CHOICE = { kind, remoteRevision };
+  const [key, fallback] = SYNC_CHOICE_TEXT[kind] || SYNC_CHOICE_TEXT.unlinked;
+  setFirstSyncPanelText(key, fallback, { hint: true });
   setFirstSyncActionsVisible({ upload: true, download: true });
-  setFirstSyncButtonsDisabled(false);
+  setFirstSyncButtonsDisabled(FIRST_SYNC_ACTION_RUNNING);
   setFirstSyncPanelVisible(true);
+}
+
+function restoreSyncChoiceAfterError(error) {
+  setAccountSyncStatus(...getSyncErrorStatus(error));
+  refreshFirstSyncPanelTranslations();
+  setFirstSyncButtonsDisabled(false);
+  setFirstSyncPanelVisible(!!FIRST_SYNC_CHOICE);
+}
+
+function finishSyncChoice() {
+  clearSyncBlock();
+  hideSyncChoice();
+  setFirstSyncButtonsDisabled(false);
+  resetRemoteLocalDiffState();
+  setAccountSyncStatus("account.sync_done", "Sync complete.");
+}
+
+async function runSyncChoiceAction(action) {
+  const context = captureSyncContext();
+  if (!context.userId || FIRST_SYNC_ACTION_RUNNING) return null;
+
+  FIRST_SYNC_ACTION_RUNNING = true;
+  setFirstSyncButtonsDisabled(true);
+  setAccountSyncStatus(null, "");
+  if (DOM.accountSyncDetail) {
+    DOM.accountSyncDetail.textContent = trKey("account.sync_working", "Syncing...");
+  }
+
+  try {
+    const summary = await runSyncExclusive(async () => {
+      if (!isSyncContextCurrent(context)) {
+        throw createSyncError("context_changed", "Signed-in account changed.");
+      }
+      requireHealthySyncStorage();
+      return action(context);
+    });
+    if (!isSyncContextCurrent(context)) return null;
+    finishSyncChoice();
+    return summary;
+  } catch (error) {
+    if (!isSyncContextCurrent(context)) return null;
+    console.warn("[sync] sync choice failed.", error);
+    if (isSyncErrorCode(error, "sync_conflict")) {
+      // Another device committed after the choice was shown: re-check and ask again.
+      scheduleRemoteLocalDiffCheck("choice_conflict", { immediate: true });
+    }
+    restoreSyncChoiceAfterError(error);
+    return null;
+  } finally {
+    FIRST_SYNC_ACTION_RUNNING = false;
+  }
+}
+
+// Links local data to the account and uploads every local row, checked against
+// the server revision the user saw when choosing.
+async function runFirstSyncUpload() {
+  return runSyncChoiceAction(async (context) => {
+    const choice = FIRST_SYNC_CHOICE || {};
+    const expectedRevision = normalizeSyncRevision(choice.remoteRevision);
+    if (expectedRevision === null) {
+      throw createSyncError("stale_choice", "Sync choice needs a fresh check.");
+    }
+
+    const state = {
+      ...createEmptySyncState(),
+      ownerUserId: context.userId,
+      acceptedRevision: expectedRevision,
+      baseHashes: {},
+      pendingFirstMigration: choice.kind === "first",
+    };
+    if (!saveSyncState(state)) {
+      throw createSyncError("backup_failed", "Could not save sync state.");
+    }
+
+    return pushLocalSyncChanges(context, {
+      reason: "upload_choice",
+      onBatchCommitted: (revision) => {
+        if (FIRST_SYNC_CHOICE) FIRST_SYNC_CHOICE.remoteRevision = revision;
+      },
+    });
+  });
+}
+
+// Replaces local learning data with the cloud copy (after a verified backup) and
+// records the cloud revision as accepted.
+async function runFirstSyncDownload() {
+  return runSyncChoiceAction(async (context) => {
+    const markFirst = (FIRST_SYNC_CHOICE || {}).kind === "first";
+    const remoteSnapshot = await fetchRemoteSyncSnapshot(context.userId);
+    if (!isSyncContextCurrent(context)) {
+      throw createSyncError("context_changed", "Signed-in account changed.");
+    }
+    const remoteRevision = getRemoteSyncRevision(remoteSnapshot);
+    if (remoteRevision === null) {
+      throw createSyncError(
+        "server_upgrade_required",
+        "Server sync revision support is not installed.",
+      );
+    }
+
+    const summary = applyRemoteLocalPreview(buildRemoteLocalPreview(remoteSnapshot), {
+      userId: context.userId, revision: remoteRevision,
+    });
+
+    const client = getSupabaseClient();
+    if (markFirst) {
+      await markFirstLocalPushComplete(client, context.userId);
+    } else {
+      await markSyncPullComplete(client, context.userId);
+    }
+    return summary;
+  });
 }

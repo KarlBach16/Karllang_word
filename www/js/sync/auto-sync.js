@@ -1,12 +1,14 @@
-// Quiet post-migration backup sync. Pull/merge remains explicit.
+// Quiet backup sync of local changes. Pull/merge remains explicit.
+//
+// A push runs only when the local data is linked to the signed-in account and
+// no sync choice is pending. The server rejects the push if another device
+// committed first; the user is then asked which data to keep.
 
 const AUTO_SYNC_PUSH_DELAY_MS = 3500;
+const AUTO_SYNC_RETRY_DELAY_MS = 30 * 1000;
 
 let AUTO_SYNC_TIMER = null;
-let AUTO_SYNC_READY_PROMISE = null;
-let AUTO_SYNC_ENABLED_FOR_USER_ID = null;
 let AUTO_SYNC_SUPPRESS_DEPTH = 0;
-let AUTO_SYNC_PUSH_PROMISE = null;
 
 function isAutoSyncSuppressed() {
   return AUTO_SYNC_SUPPRESS_DEPTH > 0;
@@ -22,79 +24,83 @@ function withAutoSyncSuppressed(callback) {
 }
 
 function resetAutoSyncState() {
-  AUTO_SYNC_ENABLED_FOR_USER_ID = null;
-  AUTO_SYNC_READY_PROMISE = null;
-  AUTO_SYNC_PUSH_PROMISE = null;
   if (AUTO_SYNC_TIMER) {
     clearTimeout(AUTO_SYNC_TIMER);
     AUTO_SYNC_TIMER = null;
   }
 }
 
-async function ensureAutoSyncReady() {
-  const userId = getCurrentAuthUserId();
-  if (!userId) return false;
-  if (AUTO_SYNC_ENABLED_FOR_USER_ID === userId) return true;
-  if (AUTO_SYNC_READY_PROMISE) return AUTO_SYNC_READY_PROMISE;
+function handleAutoSyncPushError(context, error) {
+  if (!isSyncContextCurrent(context)) return;
 
-  AUTO_SYNC_READY_PROMISE = fetchRemoteSyncSnapshot(userId)
-    .then((snapshot) => {
-      const ready = snapshot.syncMeta?.first_migration_completed === true;
-      AUTO_SYNC_ENABLED_FOR_USER_ID = ready ? userId : null;
-      if (!ready) {
-        refreshFirstSyncPanel();
-      }
-      return ready;
-    })
-    .catch((error) => {
-      console.info("[sync] auto sync readiness check skipped.", error);
-      return false;
-    })
-    .finally(() => {
-      AUTO_SYNC_READY_PROMISE = null;
-    });
-
-  return AUTO_SYNC_READY_PROMISE;
+  if (isSyncErrorCode(error, "checkpoint_failed")) {
+    setAccountSyncStatus(...getSyncErrorStatus(error));
+    return;
+  }
+  if (isSyncErrorCode(error, "sync_conflict")) {
+    setSyncBlock("conflict", context.userId, error.remoteRevision ?? null);
+    scheduleRemoteLocalDiffCheck("push_conflict", { immediate: true });
+    return;
+  }
+  if (isSyncErrorCode(error, "server_upgrade_required")) {
+    setSyncBlock("server_upgrade", context.userId);
+    setAccountSyncStatus(
+      "account.sync_server_update",
+      "Sync is paused until the server is updated.",
+    );
+    return;
+  }
+  console.info("[sync] auto push failed; will retry.", error);
+  scheduleAutoSyncPush("retry", { delayMs: AUTO_SYNC_RETRY_DELAY_MS, countChange: false });
 }
 
 async function performAutoSyncPush(reason = "change") {
-  if (AUTO_SYNC_PUSH_PROMISE) return AUTO_SYNC_PUSH_PROMISE;
+  const context = captureSyncContext();
+  if (!context.userId || isAutoSyncSuppressed()) return null;
 
-  AUTO_SYNC_PUSH_PROMISE = (async () => {
-    const ready = await ensureAutoSyncReady();
-    if (!ready) return null;
-
-    const summary = await pushLocalSyncSnapshot(getCurrentAuthUserId(), {
-      markFirstComplete: false,
-    });
-    console.info("[sync] auto push complete.", { reason, ...summary });
-    return summary;
-  })();
-
-  try {
-    return await AUTO_SYNC_PUSH_PROMISE;
-  } finally {
-    AUTO_SYNC_PUSH_PROMISE = null;
-  }
-}
-
-async function flushAutoSyncPush(reason = "manual_check") {
-  if (AUTO_SYNC_TIMER) {
-    clearTimeout(AUTO_SYNC_TIMER);
-    AUTO_SYNC_TIMER = null;
-  }
-  if (!getCurrentAuthUserId() || isAutoSyncSuppressed()) return null;
-
-  try {
-    return await performAutoSyncPush(reason);
-  } catch (error) {
-    console.info("[sync] auto push flush skipped.", error);
+  if (!canAutoPushForUser(context.userId)) {
+    // Not linked yet (or a choice is pending): let the regular check decide
+    // whether to show the sync choice instead of uploading.
+    if (!getSyncBlock(context.userId)) {
+      scheduleRemoteLocalDiffCheck("auto_push_unlinked", { force: true });
+    }
     return null;
   }
+
+  let changeSeqAtBuild = null;
+  try {
+    return await runSyncExclusive(async () => {
+      if (
+        !isSyncContextCurrent(context) ||
+        isAutoSyncSuppressed() ||
+        !canAutoPushForUser(context.userId)
+      ) {
+        return null;
+      }
+      changeSeqAtBuild = getLocalSyncChangeSeq();
+      return pushLocalSyncChanges(context, { reason });
+    });
+  } catch (error) {
+    handleAutoSyncPushError(context, error);
+    return null;
+  } finally {
+    // Changes made while the push was in flight were not part of its snapshot.
+    if (
+      changeSeqAtBuild !== null &&
+      getLocalSyncChangeSeq() !== changeSeqAtBuild &&
+      isSyncContextCurrent(context) &&
+      !AUTO_SYNC_TIMER
+    ) {
+      scheduleAutoSyncPush("changed_during_push", { countChange: false });
+    }
+  }
 }
 
-function scheduleAutoSyncPush(reason = "change") {
+function scheduleAutoSyncPush(reason = "change", options = {}) {
   if (isAutoSyncSuppressed()) return;
+  if (options.countChange !== false) {
+    noteLocalSyncChange();
+  }
   if (!getCurrentAuthUserId()) return;
 
   if (AUTO_SYNC_TIMER) {
@@ -103,10 +109,6 @@ function scheduleAutoSyncPush(reason = "change") {
 
   AUTO_SYNC_TIMER = setTimeout(async () => {
     AUTO_SYNC_TIMER = null;
-    try {
-      await performAutoSyncPush(reason);
-    } catch (error) {
-      console.info("[sync] auto push skipped.", error);
-    }
-  }, AUTO_SYNC_PUSH_DELAY_MS);
+    await performAutoSyncPush(reason);
+  }, options.delayMs ?? AUTO_SYNC_PUSH_DELAY_MS);
 }

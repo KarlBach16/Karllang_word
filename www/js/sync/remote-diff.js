@@ -1,4 +1,5 @@
-// Read-only remote/local sync comparison. This never writes local or remote data.
+// Remote/local sync checks. Comparison is read-only; a push happens only when the
+// server is still at the revision this device accepted.
 
 const SYNC_DIFF_CHECK_DELAY_MS = 1200;
 const SYNC_DIFF_FOREGROUND_MIN_INTERVAL_MS = 60 * 1000;
@@ -166,36 +167,120 @@ function buildSyncDiffSummary(userId, localSnapshot, remoteSnapshot) {
   };
 }
 
-async function checkRemoteLocalSyncDiff(userId = getCurrentAuthUserId()) {
-  if (!userId) return null;
-  if (SYNC_DIFF_PROMISE && SYNC_DIFF_PROMISE_USER_ID === userId) {
+// Decides what the device should do with the server state, without writing
+// anything unless the server is exactly at the revision this device accepted:
+// - server unchanged since the accepted revision: push local changes (if any);
+// - contents already equal: record the server revision as accepted;
+// - otherwise: stop automatic pushes and ask the user which data to keep.
+// Must run inside runSyncExclusive.
+async function evaluateRemoteSyncStateUnlocked(context, options = {}) {
+  if (!isSyncContextCurrent(context)) return null;
+  const userId = context.userId;
+
+  requireHealthySyncStorage();
+  const remoteSnapshot = await fetchRemoteSyncSnapshot(userId);
+  if (!isSyncContextCurrent(context)) return null;
+
+  const remoteRevision = getRemoteSyncRevision(remoteSnapshot);
+  if (remoteRevision === null) {
+    setSyncBlock("server_upgrade", userId);
+    return { status: "server_upgrade_required" };
+  }
+
+  const state = loadSyncState();
+  const { snapshot: localSnapshot, entries } = buildCurrentSyncEntries(userId);
+  const localChanged =
+    collectChangedSyncEntries(entries, state.baseHashes).length > 0;
+
+  if (state.ownerUserId === userId && state.acceptedRevision === remoteRevision) {
+    clearSyncBlock();
+    hideSyncChoice();
+    if (!localChanged && !state.pendingFirstMigration) {
+      return { status: "up_to_date", pushed: false };
+    }
+    try {
+      await pushLocalSyncChanges(context, { reason: options.reason });
+    } catch (error) {
+      if (isSyncErrorCode(error, "sync_conflict") && !options.retriedAfterConflict) {
+        return evaluateRemoteSyncStateUnlocked(context, {
+          ...options,
+          retriedAfterConflict: true,
+        });
+      }
+      throw error;
+    }
+    return { status: "up_to_date", pushed: true };
+  }
+
+  const firstDone = remoteSnapshot.syncMeta?.first_migration_completed === true;
+  const otherOwner = !!state.ownerUserId && state.ownerUserId !== userId;
+
+  if (!firstDone) {
+    const localCount = countLocalSyncData(localSnapshot);
+    const remoteCount = countRemoteSyncData(remoteSnapshot);
+    if (localCount === 0 && remoteCount === 0) {
+      // Nothing on either side: link this device so its first study uploads.
+      acceptSyncBaseline(userId, remoteRevision, []);
+      const linked = loadSyncState();
+      linked.pendingFirstMigration = true;
+      saveSyncState(linked);
+      clearSyncBlock();
+      hideSyncChoice();
+      return { status: "linked_empty" };
+    }
+    setSyncBlock("first", userId, remoteRevision);
+    showFirstSyncChoice({ localCount, remoteCount, otherOwner, remoteRevision });
+    return { status: "choice", kind: "first", localCount, remoteCount };
+  }
+
+  const summary = buildSyncDiffSummary(userId, localSnapshot, remoteSnapshot);
+  console.info("[sync] remote/local diff checked.", summary);
+
+  if (!summary.hasDifference) {
+    acceptSyncBaseline(userId, remoteRevision, entries);
+    clearSyncBlock();
+    hideSyncChoice();
+    return { status: "up_to_date", pushed: false, summary };
+  }
+
+  let kind = "conflict";
+  if (!state.ownerUserId) kind = "unlinked";
+  else if (otherOwner) kind = "other_account";
+  else if (!localChanged) kind = "remote_newer";
+
+  setSyncBlock(kind, userId, remoteRevision);
+  showPostMigrationSyncChoice({ kind, remoteRevision });
+  return { status: "choice", kind, summary };
+}
+
+async function checkRemoteLocalSyncDiff(options = {}) {
+  const context = captureSyncContext();
+  if (!context.userId) return null;
+  if (
+    SYNC_DIFF_PROMISE &&
+    SYNC_DIFF_PROMISE_USER_ID === context.userId &&
+    SYNC_DIFF_PROMISE.generation === context.generation
+  ) {
     return SYNC_DIFF_PROMISE;
   }
 
-  const diffPromise = (async () => {
-    const remoteSnapshot = await fetchRemoteSyncSnapshot(userId);
-    if (remoteSnapshot.syncMeta?.first_migration_completed !== true) {
-      console.info("[sync] remote/local diff skipped before first sync.");
-      return null;
-    }
-
-    const localSnapshot = buildLocalSyncSnapshot(userId);
-    const summary = buildSyncDiffSummary(userId, localSnapshot, remoteSnapshot);
-    console.info("[sync] remote/local diff checked.", summary);
-    if (summary.hasDifference && typeof showPostMigrationSyncChoice === "function") {
-      showPostMigrationSyncChoice(remoteSnapshot);
-    }
-    return summary;
-  })();
+  const diffPromise = runSyncExclusive(() =>
+    evaluateRemoteSyncStateUnlocked(context, options),
+  );
+  diffPromise.generation = context.generation;
 
   SYNC_DIFF_PROMISE = diffPromise;
-  SYNC_DIFF_PROMISE_USER_ID = userId;
+  SYNC_DIFF_PROMISE_USER_ID = context.userId;
 
   try {
-    return await diffPromise;
-  } catch (error) {
-    console.info("[sync] remote/local diff check skipped.", error);
-    return null;
+    const result = await diffPromise;
+    if (result?.status === "server_upgrade_required" && isSyncContextCurrent(context)) {
+      setAccountSyncStatus(
+        "account.sync_server_update",
+        "Sync is paused until the server is updated.",
+      );
+    }
+    return result;
   } finally {
     if (SYNC_DIFF_PROMISE === diffPromise) {
       SYNC_DIFF_PROMISE = null;
@@ -204,14 +289,19 @@ async function checkRemoteLocalSyncDiff(userId = getCurrentAuthUserId()) {
   }
 }
 
+// options.force: re-check even if this user was already checked (throttled).
+// options.immediate: re-check now, bypassing both the once-per-user guard and the
+// throttle (used after a rejected push). options.delayMs overrides the delay.
 function scheduleRemoteLocalDiffCheck(reason = "startup", options = {}) {
   const userId = getCurrentAuthUserId();
   if (!userId) return;
 
-  const force = options.force === true;
+  const immediate = options.immediate === true;
+  const force = immediate || options.force === true;
   const now = Date.now();
   if (!force && SYNC_DIFF_CHECKED_USER_ID === userId) return;
   if (
+    !immediate &&
     force &&
     SYNC_DIFF_LAST_CHECK_AT > 0 &&
     now - SYNC_DIFF_LAST_CHECK_AT < SYNC_DIFF_FOREGROUND_MIN_INTERVAL_MS
@@ -223,22 +313,30 @@ function scheduleRemoteLocalDiffCheck(reason = "startup", options = {}) {
     clearTimeout(SYNC_DIFF_TIMER);
   }
 
+  const context = captureSyncContext();
+  const delayMs = immediate ? 0 : options.delayMs ?? SYNC_DIFF_CHECK_DELAY_MS;
   SYNC_DIFF_TIMER = setTimeout(async () => {
     SYNC_DIFF_TIMER = null;
-    const summary = await checkRemoteLocalSyncDiff(userId);
+    if (!isSyncContextCurrent(context)) return;
     SYNC_DIFF_LAST_CHECK_AT = Date.now();
-    if (summary) {
-      SYNC_DIFF_CHECKED_USER_ID = userId;
-      console.info("[sync] startup diff check complete.", {
-        reason,
-        hasDifference: summary.hasDifference,
-      });
+    try {
+      const result = await checkRemoteLocalSyncDiff({ reason });
+      if (result && isSyncContextCurrent(context)) {
+        SYNC_DIFF_CHECKED_USER_ID = context.userId;
+        console.info("[sync] background sync check complete.", {
+          reason,
+          status: result.status,
+        });
+      }
+    } catch (error) {
+      console.info("[sync] background sync check failed.", error);
     }
-  }, SYNC_DIFF_CHECK_DELAY_MS);
+  }, delayMs);
 }
 
 function resetRemoteLocalDiffState() {
   SYNC_DIFF_CHECKED_USER_ID = null;
+  SYNC_DIFF_LAST_CHECK_AT = 0;
   SYNC_DIFF_PROMISE = null;
   SYNC_DIFF_PROMISE_USER_ID = null;
   setAccountSyncStatus(null, "");
@@ -248,48 +346,83 @@ function resetRemoteLocalDiffState() {
   }
 }
 
+function getSyncErrorStatus(error) {
+  if (isSyncErrorCode(error, "checkpoint_failed")) {
+    return ["account.sync_checkpoint_failed", "Saved online. Check sync again to restore this device’s sync status."];
+  }
+  if (isSyncErrorCode(error, "recovery_failed")) {
+    return ["account.sync_recovery_failed", "Learning data recovery is pending. Free some storage and restart."];
+  }
+  if (isSyncErrorCode(error, "server_upgrade_required")) {
+    return ["account.sync_server_update", "Sync is paused until the server is updated."];
+  }
+  if (isSyncErrorCode(error, "backup_failed") || isSyncErrorCode(error, "apply_failed")) {
+    return [
+      "account.sync_storage_failed",
+      "Not enough storage to apply cloud data. This device's data was kept.",
+    ];
+  }
+  if (error && error.committedRows > 0) {
+    return ["account.sync_partial", "Only part of the data was uploaded. Try again."];
+  }
+  return ["account.sync_failed", "Sync failed. Try again."];
+}
+
+// "Check sync" reads and compares first. It never uploads just because it was
+// pressed; see evaluateRemoteSyncStateUnlocked for when a push is safe.
 async function runManualRemoteSyncCheck() {
-  const userId = getCurrentAuthUserId();
-  if (!userId) return null;
+  const context = captureSyncContext();
+  if (!context.userId) return null;
 
   const startedAt = Date.now();
   const button = DOM.accountSyncCheckBtn;
-  const status = DOM.accountSyncStatus;
   if (button) {
     button.disabled = true;
   }
-  if (status) {
-    setAccountSyncStatus("account.sync_checking_short", "Checking...");
+  setAccountSyncStatus("account.sync_checking_short", "Checking...");
+  if (AUTO_SYNC_TIMER) {
+    clearTimeout(AUTO_SYNC_TIMER);
+    AUTO_SYNC_TIMER = null;
   }
 
+  let result = null;
+  let failure = null;
   try {
-    if (typeof flushAutoSyncPush === "function") {
-      await flushAutoSyncPush("manual_check");
-    }
-    const summary = await checkRemoteLocalSyncDiff(userId);
-    const elapsed = Date.now() - startedAt;
-    if (elapsed < SYNC_MANUAL_STATUS_MIN_MS) {
-      await new Promise((resolve) =>
-        setTimeout(resolve, SYNC_MANUAL_STATUS_MIN_MS - elapsed),
+    result = await checkRemoteLocalSyncDiff({ reason: "manual_check", manual: true });
+  } catch (error) {
+    failure = error;
+    console.warn("[sync] manual sync check failed.", error);
+  }
+
+  const elapsed = Date.now() - startedAt;
+  if (elapsed < SYNC_MANUAL_STATUS_MIN_MS) {
+    await new Promise((resolve) =>
+      setTimeout(resolve, SYNC_MANUAL_STATUS_MIN_MS - elapsed),
+    );
+  }
+
+  if (isSyncContextCurrent(context)) {
+    if (failure) {
+      setAccountSyncStatus(...getSyncErrorStatus(failure));
+    } else if (result?.status === "server_upgrade_required") {
+      setAccountSyncStatus(
+        "account.sync_server_update",
+        "Sync is paused until the server is updated.",
       );
-    }
-    if (summary && status) {
-      if (summary.hasDifference) {
-        setAccountSyncStatus(null, "");
-      } else {
-        setAccountSyncStatus(
-          "account.sync_up_to_date",
-          "Cloud data is up to date.",
-        );
-      }
-    }
-    return summary;
-  } finally {
-    if (button) {
-      button.disabled = false;
-      button.textContent = trKey("account.sync_check", "Check sync");
+    } else if (result?.status === "choice") {
+      setAccountSyncStatus(null, "");
+    } else if (result) {
+      setAccountSyncStatus("account.sync_up_to_date", "Cloud data is up to date.");
+    } else {
+      setAccountSyncStatus(null, "");
     }
   }
+
+  if (button) {
+    button.disabled = !getCurrentAuthUserId();
+    button.textContent = trKey("account.sync_check", "Check sync");
+  }
+  return result;
 }
 
 function initRemoteSyncLifecycleChecks() {

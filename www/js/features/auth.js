@@ -99,6 +99,22 @@ function bindAuthControls() {
   }
 }
 
+// Every auth state change goes through here. When the signed-in account changes
+// (sign-in, sign-out, switch), pending sync work for the previous account is
+// invalidated so its late results are not applied or displayed.
+function setAuthState(nextState) {
+  const previousUserId = AUTH_STATE.signedIn ? AUTH_STATE.user?.id || null : null;
+  AUTH_STATE = nextState;
+  const nextUserId = AUTH_STATE.signedIn ? AUTH_STATE.user?.id || null : null;
+
+  if (previousUserId !== nextUserId) {
+    bumpSyncAuthGeneration();
+    resetAutoSyncState();
+    resetRemoteLocalDiffState();
+    resetFirstSyncPanelState();
+  }
+}
+
 function subscribeAuthChanges() {
   if (AUTH_LISTENER_READY) return;
 
@@ -107,33 +123,41 @@ function subscribeAuthChanges() {
 
   AUTH_LISTENER_READY = true;
   client.auth.onAuthStateChange((_event, session) => {
-    AUTH_STATE = {
+    setAuthState({
       ready: true,
       signedIn: !!session?.user,
       user: session?.user || null,
       reason: session?.user ? "signed_in" : "guest",
-    };
+    });
     renderAuthState();
-    if (session?.user) {
-      ensureAuthServerRecords(session.user).then(() => {
-        refreshFirstSyncPanel();
-        scheduleRemoteLocalDiffCheck("auth_state_change");
-      });
-    } else {
-      refreshFirstSyncPanel();
-    }
+    startSyncForAuthState("auth_state_change");
+  });
+}
+
+// Server records are prepared first; the sync check then runs only if the same
+// account is still signed in.
+function startSyncForAuthState(reason) {
+  const context = captureSyncContext();
+  if (!context.userId) {
+    refreshFirstSyncPanel();
+    return;
+  }
+  const user = AUTH_STATE.user;
+  ensureAuthServerRecords(user).then(() => {
+    if (!isSyncContextCurrent(context)) return;
+    scheduleRemoteLocalDiffCheck(reason, { delayMs: 0 });
   });
 }
 
 async function refreshAuthState() {
   const client = getSupabaseClient();
   if (!client?.auth?.getSession) {
-    AUTH_STATE = {
+    setAuthState({
       ready: false,
       signedIn: false,
       user: null,
       reason: "supabase_unavailable",
-    };
+    });
     renderAuthState();
     return AUTH_STATE;
   }
@@ -141,39 +165,32 @@ async function refreshAuthState() {
   try {
     const { data, error } = await client.auth.getSession();
     if (error) {
-      AUTH_STATE = {
+      setAuthState({
         ready: false,
         signedIn: false,
         user: null,
         reason: "session_error",
         error,
-      };
+      });
       console.warn("[auth] session check failed.", error);
     } else {
       const session = data?.session || null;
-      AUTH_STATE = {
+      setAuthState({
         ready: true,
         signedIn: !!session?.user,
         user: session?.user || null,
         reason: session?.user ? "signed_in" : "guest",
-      };
-      if (session?.user) {
-        ensureAuthServerRecords(session.user).then(() => {
-          refreshFirstSyncPanel();
-          scheduleRemoteLocalDiffCheck("session_restore");
-        });
-      } else {
-        refreshFirstSyncPanel();
-      }
+      });
+      startSyncForAuthState("session_restore");
     }
   } catch (error) {
-    AUTH_STATE = {
+    setAuthState({
       ready: false,
       signedIn: false,
       user: null,
       reason: "session_check_failed",
       error,
-    };
+    });
     console.warn("[auth] session check failed.", error);
   }
 
@@ -323,15 +340,14 @@ async function signOut() {
     DOM.accountSignOutBtn.disabled = true;
   }
 
+  // Local learning data is kept on sign-out. It stays linked to the account that
+  // owned it, so a different account signing in later is asked before any upload.
   const { error } = await client.auth.signOut();
   if (error) {
     console.warn("[auth] sign-out failed.", error);
   }
 
-  resetAutoSyncState();
-  resetRemoteLocalDiffState();
   await refreshAuthState();
-  refreshFirstSyncPanel();
 }
 
 function normalizeServerCefr(value) {
@@ -346,23 +362,23 @@ function normalizeServerGoal(value) {
   return [5, 10, 20, 30, 50].includes(parsed) ? parsed : 5;
 }
 
-function buildServerSettingsPayload(userId) {
-  const mode = normalizeStudyMode(SETTINGS.mode);
+function buildServerSettingsPayload(userId, settings = SETTINGS) {
+  const mode = normalizeStudyMode(settings.mode);
   return {
     user_id: userId,
-    ui_lang: UI_LANG_CODES.includes(SETTINGS.uiLang) ? SETTINGS.uiLang : "en",
-    study_lang: ALLOWED_STUDY_LANGS.includes(SETTINGS.studyLang)
-      ? SETTINGS.studyLang
+    ui_lang: UI_LANG_CODES.includes(settings.uiLang) ? settings.uiLang : "en",
+    study_lang: ALLOWED_STUDY_LANGS.includes(settings.studyLang)
+      ? settings.studyLang
       : "de",
     mode,
-    goal_typing: normalizeServerGoal(SETTINGS.goalTyping),
-    goal_card: normalizeServerGoal(SETTINGS.goalCard || SETTINGS.goalTyping),
-    new_word_cefr: normalizeServerCefr(SETTINGS.newWordCefr),
-    new_word_category: SETTINGS.newWordCategory || "all",
-    sound_enabled: SETTINGS.soundEnabled !== false,
-    haptic_enabled: SETTINGS.hapticEnabled !== false,
-    reminder_enabled: SETTINGS.studyReminderEnabled === true,
-    reminder_time: normalizeReminderTime(SETTINGS.studyReminderTime),
+    goal_typing: normalizeServerGoal(settings.goalTyping),
+    goal_card: normalizeServerGoal(settings.goalCard || settings.goalTyping),
+    new_word_cefr: normalizeServerCefr(settings.newWordCefr),
+    new_word_category: settings.newWordCategory || "all",
+    sound_enabled: settings.soundEnabled !== false,
+    haptic_enabled: settings.hapticEnabled !== false,
+    reminder_enabled: settings.studyReminderEnabled === true,
+    reminder_time: normalizeReminderTime(settings.studyReminderTime),
   };
 }
 

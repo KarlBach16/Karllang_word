@@ -7,7 +7,7 @@
     "doc": "docs"
   },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --test \"tests/**/*.test.cjs\"",
     "validate:data:de": "node scripts/validate_german_noun_case.js"
   },
   "repository": {
@@ -34,6 +34,7 @@
     "@capacitor/local-notifications": "^8.0.2"
   },
   "devDependencies": {
-    "@capacitor/assets": "^3.0.5"
+    "@capacitor/assets": "^3.0.5",
+    "@electric-sql/pglite": "0.5.8"
   }
 }

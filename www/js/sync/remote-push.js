@@ -1,9 +1,8 @@
-// Manual first-push helpers. Pull/merge sync is added after this is verified.
+// Revision-checked push. Each batch goes through commit_sync_changes, which
+// rejects it unless the server is still at the revision this device accepted.
 
 const SYNC_PUSH_BATCH_SIZE = 200;
-
-let SYNC_PUSH_PROMISE = null;
-let SYNC_PUSH_PROMISE_USER_ID = null;
+const SYNC_COMMIT_RPC = "commit_sync_changes";
 
 function chunkSyncRows(rows, size = SYNC_PUSH_BATCH_SIZE) {
   const chunks = [];
@@ -11,26 +10,6 @@ function chunkSyncRows(rows, size = SYNC_PUSH_BATCH_SIZE) {
     chunks.push(rows.slice(idx, idx + size));
   }
   return chunks;
-}
-
-async function upsertSyncRows(client, table, rows, onConflict, options = {}) {
-  if (!Array.isArray(rows) || rows.length === 0) return 0;
-
-  let pushed = 0;
-  const chunks = chunkSyncRows(rows, options.batchSize || SYNC_PUSH_BATCH_SIZE);
-
-  for (const chunk of chunks) {
-    const { error } = await client.from(table).upsert(chunk, {
-      onConflict,
-      ignoreDuplicates: options.ignoreDuplicates === true,
-    });
-    if (error) {
-      throw error;
-    }
-    pushed += chunk.length;
-  }
-
-  return pushed;
 }
 
 function getCurrentAuthUserId() {
@@ -46,24 +25,8 @@ async function markFirstLocalPushComplete(client, userId) {
       schema_version: 1,
       first_migration_completed: true,
       first_migration_completed_at: now,
-      last_push_at: now,
+      last_pull_at: now,
       last_local_migration_at: now,
-    },
-    { onConflict: "user_id" },
-  );
-
-  if (error) {
-    throw error;
-  }
-}
-
-async function markSyncPushComplete(client, userId) {
-  const now = new Date().toISOString();
-  const { error } = await client.from("sync_meta").upsert(
-    {
-      user_id: userId,
-      schema_version: 1,
-      last_push_at: now,
     },
     { onConflict: "user_id" },
   );
@@ -89,85 +52,167 @@ async function markSyncPullComplete(client, userId) {
   }
 }
 
-async function upsertSyncSettings(client, userId) {
-  if (typeof buildServerSettingsPayload !== "function") return false;
+function isMissingSyncCommitRpc(error) {
+  if (!error) return false;
+  if (error.code === "PGRST202" || error.code === "42883") return true;
+  const message = String(error.message || "");
+  return message.includes(SYNC_COMMIT_RPC) && /not find|does not exist/i.test(message);
+}
 
-  const { error } = await client
-    .from("user_settings")
-    .upsert(buildServerSettingsPayload(userId), { onConflict: "user_id" });
+// Settings ride with the first batch; every batch carries at most `size` rows.
+function buildSyncCommitBatches(changedEntries, options = {}) {
+  const size = options.batchSize || SYNC_PUSH_BATCH_SIZE;
+  const settingsEntry =
+    changedEntries.find((entry) => entry.table === "settings") || null;
+  const rowEntries = changedEntries.filter((entry) => entry.table !== "settings");
+  const batches = chunkSyncRows(rowEntries, size).map((entries) => ({ entries }));
 
+  if (batches.length === 0 && (settingsEntry || options.forceCommit)) {
+    batches.push({ entries: [] });
+  }
+  if (settingsEntry && batches.length > 0) {
+    batches[0].entries = [settingsEntry, ...batches[0].entries];
+  }
+  return batches;
+}
+
+function buildSyncCommitParams(userId, expectedRevision, batch, options) {
+  const params = {
+    p_user_id: userId,
+    p_expected_revision: expectedRevision,
+    p_device_id: getSyncDeviceId(),
+    p_settings: null,
+    p_word_progress: [],
+    p_language_stats: [],
+    p_attendance: [],
+    p_mark_first_migration: options.markFirstMigration === true,
+    p_final: options.final === true,
+  };
+
+  batch.entries.forEach((entry) => {
+    if (entry.table === "settings") params.p_settings = entry.row;
+    if (entry.table === "wordProgress") params.p_word_progress.push(entry.row);
+    if (entry.table === "languageStats") params.p_language_stats.push(entry.row);
+    if (entry.table === "attendance") params.p_attendance.push(entry.row);
+  });
+
+  return params;
+}
+
+async function commitSyncBatch(client, params) {
+  const { data, error } = await client.rpc(SYNC_COMMIT_RPC, params);
   if (error) {
+    if (isMissingSyncCommitRpc(error)) {
+      throw createSyncError(
+        "server_upgrade_required",
+        "Server sync revision support is not installed.",
+        { cause: error },
+      );
+    }
     throw error;
   }
 
-  return true;
+  const status = data?.status;
+  if (status === "committed") {
+    const revision = normalizeSyncRevision(data.revision);
+    if (revision === null) {
+      throw createSyncError("invalid_response", "Commit returned no revision.");
+    }
+    return revision;
+  }
+  if (status === "conflict") {
+    throw createSyncError("sync_conflict", "Server data changed on another device.", {
+      remoteRevision: normalizeSyncRevision(data.revision),
+    });
+  }
+  if (status === "user_mismatch") {
+    throw createSyncError("context_changed", "Signed-in account changed during sync.");
+  }
+  throw createSyncError("invalid_response", "Unexpected commit response.");
 }
 
-async function pushLocalSyncSnapshot(
-  userId = getCurrentAuthUserId(),
-  options = {},
-) {
-  if (SYNC_PUSH_PROMISE && SYNC_PUSH_PROMISE_USER_ID === userId) {
-    return SYNC_PUSH_PROMISE;
-  }
-
+// Pushes rows that changed since the accepted baseline for `context.userId`.
+// The local sync state must already name that user as owner. After each
+// committed batch the accepted revision and fingerprints are saved, so a
+// failure part-way leaves the remaining rows marked as changed for a retry.
+async function pushLocalSyncChanges(context, options = {}) {
+  requireHealthySyncStorage();
   const client = getSupabaseClient();
-  if (!client?.from) {
-    throw new Error("Supabase client is not ready.");
+  if (!client?.rpc) {
+    throw createSyncError("client_unavailable", "Supabase client is not ready.");
   }
-  if (!userId) {
-    throw new Error("Sign in before pushing local sync data.");
+  if (!isSyncContextCurrent(context)) {
+    throw createSyncError("context_changed", "Signed-in account changed during sync.");
   }
 
-  const pushPromise = (async () => {
-    const snapshot = buildLocalSyncSnapshot(userId);
+  const userId = context.userId;
+  const state = loadSyncState();
+  if (state.ownerUserId !== userId || state.acceptedRevision === null) {
+    throw createSyncError("not_linked", "Local data is not linked to this account.");
+  }
 
-    const settings = await upsertSyncSettings(client, userId);
-    const wordProgress = await upsertSyncRows(
-      client,
-      "user_word_progress",
-      snapshot.wordProgress,
-      "user_id,study_lang,word_id",
-    );
-    const languageStats = await upsertSyncRows(
-      client,
-      "user_language_stats",
-      snapshot.languageStats,
-      "user_id,study_lang",
-    );
-    const attendance = await upsertSyncRows(
-      client,
-      "user_attendance",
-      snapshot.attendance,
-      "user_id,date_key",
-      { ignoreDuplicates: true },
-    );
+  const { entries } = buildCurrentSyncEntries(userId);
+  const changed = collectChangedSyncEntries(entries, state.baseHashes);
+  const markFirstMigration = state.pendingFirstMigration === true;
+  const batches = buildSyncCommitBatches(changed, {
+    batchSize: options.batchSize,
+    forceCommit: markFirstMigration,
+  });
+  const totalRows = changed.length;
+  let committedRows = 0;
 
-    if (options.markFirstComplete === false) {
-      await markSyncPushComplete(client, userId);
-    } else {
-      await markFirstLocalPushComplete(client, userId);
+  for (let idx = 0; idx < batches.length; idx += 1) {
+    if (!isSyncContextCurrent(context)) {
+      throw createSyncError("context_changed", "Signed-in account changed during sync.", {
+        committedRows,
+        totalRows,
+      });
     }
 
-    const summary = {
-      settings,
-      wordProgress,
-      languageStats,
-      attendance,
-    };
-    console.info("[sync] local snapshot pushed.", summary);
-    return summary;
-  })();
+    const batch = batches[idx];
+    const final = idx === batches.length - 1;
+    let revision;
+    try {
+      revision = await commitSyncBatch(
+        client,
+        buildSyncCommitParams(userId, state.acceptedRevision, batch, {
+          final,
+          markFirstMigration,
+        }),
+      );
+    } catch (error) {
+      error.committedRows = committedRows;
+      error.totalRows = totalRows;
+      throw error;
+    }
 
-  SYNC_PUSH_PROMISE = pushPromise;
-  SYNC_PUSH_PROMISE_USER_ID = userId;
-
-  try {
-    return await pushPromise;
-  } finally {
-    if (SYNC_PUSH_PROMISE === pushPromise) {
-      SYNC_PUSH_PROMISE = null;
-      SYNC_PUSH_PROMISE_USER_ID = null;
+    // The server committed this batch for `userId`; record it even if the
+    // session changed meanwhile, because the local data still belongs to them.
+    state.acceptedRevision = revision;
+    batch.entries.forEach((entry) => {
+      state.baseHashes[entry.key] = entry.hash;
+    });
+    if (final && markFirstMigration) {
+      state.pendingFirstMigration = false;
+    }
+    committedRows += batch.entries.length;
+    if (!saveSyncState(state)) {
+      setSyncBlock("checkpoint_failed", userId, revision);
+      scheduleRemoteLocalDiffCheck("checkpoint_failed", { immediate: true });
+      throw createSyncError("checkpoint_failed", "Local sync checkpoint failed.", { committedRows, totalRows });
+    }
+    if (typeof options.onBatchCommitted === "function") {
+      options.onBatchCommitted(revision);
     }
   }
+
+  const summary = {
+    rows: committedRows,
+    batches: batches.length,
+    revision: state.acceptedRevision,
+  };
+  if (batches.length > 0) {
+    console.info("[sync] local changes pushed.", { reason: options.reason, ...summary });
+  }
+  return summary;
 }

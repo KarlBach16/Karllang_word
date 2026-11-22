@@ -8,11 +8,32 @@ function safeGet(key) {
   }
 }
 
+// Returns false when the write failed (for example, storage quota exceeded).
 function safeSet(key, value) {
+  if (typeof hasPendingSyncRecovery === "function" && hasPendingSyncRecovery()) return false;
+  return rawSet(key, value);
+}
+
+function rawSet(key, value) {
   try {
     window.localStorage.setItem(key, value);
+    return true;
   } catch (e) {
-    // ignore
+    return false;
+  }
+}
+
+function safeRemove(key) {
+  if (typeof hasPendingSyncRecovery === "function" && hasPendingSyncRecovery()) return false;
+  return rawRemove(key);
+}
+
+function rawRemove(key) {
+  try {
+    window.localStorage.removeItem(key);
+    return true;
+  } catch (e) {
+    return false;
   }
 }
 
@@ -91,6 +112,11 @@ function normalizeWordStatsStorageShape() {
 }
 
 function migrateUserData() {
+  // A cloud-data apply interrupted by a crash or reload is rolled back first.
+  if (typeof recoverInterruptedSyncApply === "function") {
+    if (recoverInterruptedSyncApply() === "recovery_failed") return false;
+  }
+
   const currentSchema = safeGet(STORAGE_KEYS.USER_DATA_SCHEMA);
 
   // 예전 키나 단일언어 저장 구조가 남아 있으면 삭제하지 않고 현재 구조로 옮긴다.

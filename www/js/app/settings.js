@@ -127,7 +127,7 @@ function detectInitialUiLang() {
 }
 
 function loadSettings() {
-  migrateUserData();
+  if (migrateUserData() === false) return false;
 
   const raw = safeGet(STORAGE_KEYS.SETTINGS);
 
