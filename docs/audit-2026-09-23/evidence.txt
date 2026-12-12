@@ -1,0 +1,22 @@
+DATA {"total":62330,"bytes":31291066,"issueCount":0,"examples":[],"counts":{"de":{"total":4124,"cramEligible":4124},"en":{"total":8341,"cramEligible":8341},"es":{"total":3902,"cramEligible":3902},"fr":{"total":8261,"cramEligible":8261},"it":{"total":5313,"cramEligible":5313},"ja":{"total":3667,"cramEligible":3667},"ko":{"total":5042,"cramEligible":5042},"nl":{"total":6528,"cramEligible":6528},"pl":{"total":2919,"cramEligible":0},"pt":{"total":5401,"cramEligible":5401},"ru":{"total":3313,"cramEligible":3313},"sv":{"total":4410,"cramEligible":4410},"zh":{"total":1109,"cramEligible":1109}}}
+RECURSIVE_BACKUP_BYTES [89,223,523,1219,2899,7123,18163]
+QUOTA_FAILURE { backupReportedButMissing: true, oldSrsDeleted: true }
+MANUAL_CHECK { order: [ 'push', 'compare' ], remoteBefore: 9, remoteAfter: 2 }
+NFC_COPY {
+  autoSubmitAccepted: true,
+  phase: 'QUESTION',
+  input: '',
+  feedback: '철자를 다시 확인하세요.'
+}
+MIXED_TIME_UNITS { srsOnly: 20015, withMistake: 1728000000000 }
+NATIVE_WARNING_TONE rgb(225, 29, 72) -> default
+
+Additional executed checks (2026-09-23):
+- node --check: 120 JavaScript files in www/ and scripts/, zero failures.
+- npm run validate:data:de: passed.
+- plutil -lint: ios/App/App/Info.plist and App.xcodeproj/project.pbxproj passed.
+- npm test: exit 1, placeholder 'Error: no test specified'.
+- Byte comparison of www/ with ios/App/App/public and android/app/src/main/assets/public: zero differences, excluding .DS_Store.
+- KST 2026-09-22 23:50 and 2026-09-23 00:10: UTC day index both 20718.
+- Browser UI test unavailable: chrome and iab providers both returned 'Browser is not available'.
+- No production server writes, login, deployment, or native build performed.
