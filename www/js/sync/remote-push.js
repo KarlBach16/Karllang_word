@@ -132,7 +132,7 @@ async function commitSyncBatch(client, params) {
 }
 
 // Pushes rows that changed since the accepted baseline for `context.userId`.
-// The local sync state must already name that user as owner. After each
+// Explicit uploads supply a proposed baseline. Otherwise use the linked owner. After each
 // committed batch the accepted revision and fingerprints are saved, so a
 // failure part-way leaves the remaining rows marked as changed for a retry.
 async function pushLocalSyncChanges(context, options = {}) {
@@ -146,7 +146,7 @@ async function pushLocalSyncChanges(context, options = {}) {
   }
 
   const userId = context.userId;
-  const state = loadSyncState();
+  const state = options.initialState || loadSyncState();
   if (state.ownerUserId !== userId || state.acceptedRevision === null) {
     throw createSyncError("not_linked", "Local data is not linked to this account.");
   }
@@ -186,8 +186,8 @@ async function pushLocalSyncChanges(context, options = {}) {
       throw error;
     }
 
-    // The server committed this batch for `userId`; record it even if the
-    // session changed meanwhile, because the local data still belongs to them.
+    // A different profile may now be active. Never checkpoint into it.
+    if (!isSyncContextCurrent(context)) throw createSyncError("context_changed");
     state.acceptedRevision = revision;
     batch.entries.forEach((entry) => {
       state.baseHashes[entry.key] = entry.hash;

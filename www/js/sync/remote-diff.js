@@ -178,6 +178,8 @@ async function evaluateRemoteSyncStateUnlocked(context, options = {}) {
   const userId = context.userId;
 
   requireHealthySyncStorage();
+  if (!await ensureAuthServerRecords(getAuthState().user)) throw createSyncError("bootstrap_failed");
+  if (!isSyncContextCurrent(context)) return null;
   const remoteSnapshot = await fetchRemoteSyncSnapshot(userId);
   if (!isSyncContextCurrent(context)) return null;
 
@@ -244,7 +246,7 @@ async function evaluateRemoteSyncStateUnlocked(context, options = {}) {
   }
 
   let kind = "conflict";
-  if (!state.ownerUserId) kind = "unlinked";
+  if (!state.ownerUserId) kind = profilePrefix() && profileIndex.primaryLinked ? "other_account" : "unlinked";
   else if (otherOwner) kind = "other_account";
   else if (!localChanged) kind = "remote_newer";
 
@@ -347,6 +349,9 @@ function resetRemoteLocalDiffState() {
 }
 
 function getSyncErrorStatus(error) {
+  if (isSyncErrorCode(error, "local_changed")) {
+    return ["account_sync_local_changed", "Study in progress or data changed. Check sync again."];
+  }
   if (isSyncErrorCode(error, "checkpoint_failed")) {
     return ["account.sync_checkpoint_failed", "Saved online. Check sync again to restore this device’s sync status."];
   }

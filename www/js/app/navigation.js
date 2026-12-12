@@ -66,9 +66,7 @@ function updateBottomNavActive(view) {
   });
 }
 
-function goToStudyFromNav() {
-  stopWordDrop();
-
+function resetTrainingState() {
   TRAINING_MODE_ACTIVE = false;
   TRAINING_MODE_KIND = "none";
   TRAINING_MIX_WORDS = [];
@@ -79,7 +77,12 @@ function goToStudyFromNav() {
   TRAINING_CRAM_INDEX = 0;
   TRAINING_CRAM_REPEAT_INDEX = 0;
   TRAINING_CRAM_REPEAT_TOTAL = 3;
+  TRAINING_CRAM_GIVEUP_ARMED = false;
+}
 
+function goToStudyFromNav() {
+  stopWordDrop();
+  resetTrainingState();
   showView("study");
   showReadyState();
 }

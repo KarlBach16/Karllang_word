@@ -17,7 +17,7 @@ async function fetchAllSyncRows(client, table, userId, options = {}) {
   while (true) {
     let query = client
       .from(table)
-      .select("*")
+      .select("*", { count: "exact" })
       .eq("user_id", userId);
 
     orderColumns.forEach((column) => {
@@ -25,16 +25,20 @@ async function fetchAllSyncRows(client, table, userId, options = {}) {
     });
     query = query.range(from, from + pageSize - 1);
 
-    const { data, error } = await query;
+    const { data, error, count } = await query;
     if (error) {
       throw error;
     }
 
-    const batch = Array.isArray(data) ? data : [];
-    rows.push(...batch);
-
-    if (batch.length < pageSize) break;
-    from += pageSize;
+    if (!Array.isArray(data)) throw createSyncError("incomplete_snapshot");
+    rows.push(...data);
+    from += data.length;
+    if (Number.isSafeInteger(count)) {
+      if (from === count) break;
+      if (from > count || !data.length) throw createSyncError("incomplete_snapshot");
+    } else if (!data.length) {
+      break;
+    }
   }
 
   return rows;

@@ -241,7 +241,7 @@ async function runSyncChoiceAction(action) {
     restoreSyncChoiceAfterError(error);
     return null;
   } finally {
-    FIRST_SYNC_ACTION_RUNNING = false;
+    if (isSyncContextCurrent(context)) FIRST_SYNC_ACTION_RUNNING = false;
   }
 }
 
@@ -262,11 +262,9 @@ async function runFirstSyncUpload() {
       baseHashes: {},
       pendingFirstMigration: choice.kind === "first",
     };
-    if (!saveSyncState(state)) {
-      throw createSyncError("backup_failed", "Could not save sync state.");
-    }
-
+    // Only a confirmed commit may advance ownership or a checkpoint.
     return pushLocalSyncChanges(context, {
+      initialState: state,
       reason: "upload_choice",
       onBatchCommitted: (revision) => {
         if (FIRST_SYNC_CHOICE) FIRST_SYNC_CHOICE.remoteRevision = revision;
@@ -278,6 +276,7 @@ async function runFirstSyncUpload() {
 // Replaces local learning data with the cloud copy (after a verified backup) and
 // records the cloud revision as accepted.
 async function runFirstSyncDownload() {
+  const changeSeq = getLocalSyncChangeSeq();
   return runSyncChoiceAction(async (context) => {
     const markFirst = (FIRST_SYNC_CHOICE || {}).kind === "first";
     const remoteSnapshot = await fetchRemoteSyncSnapshot(context.userId);
@@ -292,6 +291,11 @@ async function runFirstSyncDownload() {
       );
     }
 
+    if (changeSeq !== getLocalSyncChangeSeq() || TRAINING_MODE_ACTIVE ||
+        APP_STATE.currentView === "wordDrop" || APP_STATE.phase === "QUESTION" ||
+        APP_STATE.phase === "ANSWER" || APP_STATE.queue.length) {
+      throw createSyncError("local_changed");
+    }
     const summary = applyRemoteLocalPreview(buildRemoteLocalPreview(remoteSnapshot), {
       userId: context.userId, revision: remoteRevision,
     });

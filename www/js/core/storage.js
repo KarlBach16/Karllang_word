@@ -1,8 +1,69 @@
+// The first account keeps the legacy keys, including any guest progress.
+// Subsequent accounts get independent settings, records, checkpoints and backups.
+// Keep the last profile active offline and across restarts.
+const PROFILE_INDEX_KEY = "kl_active_profile_v1";
+let profileIndex = readProfileIndex();
+
+function readProfileIndex() {
+  try {
+    return JSON.parse(window.localStorage.getItem(PROFILE_INDEX_KEY)) || {};
+  } catch {
+    return {};
+  }
+}
+
+function profilePrefix() {
+  return profileIndex.active && profileIndex.active !== profileIndex.primary
+    ? `kl_profile_${encodeURIComponent(profileIndex.active)}:`
+    : "";
+}
+
+function profileStorageKey(key) {
+  if (key === STORAGE_KEYS.AUTH_RETURN_VIEW || key === "karllang_sync_device_id_v1") return key;
+  return profilePrefix() + key;
+}
+
+function selectLearningProfile(userId) {
+  const owner = loadSyncState().ownerUserId;
+  const primary = profileIndex.primary || owner || userId;
+  const previous = profilePrefix();
+  profileIndex = { primary, active: userId, primaryLinked: profileIndex.primaryLinked || owner === primary };
+  try {
+    window.localStorage.setItem(PROFILE_INDEX_KEY, JSON.stringify(profileIndex));
+  } catch {
+    // The in-memory scope still isolates this account. Never fall back to writing
+    // into another account's storage, even when the device is full.
+    console.warn("[storage] Could not persist profile selection.");
+  }
+  if (previous === profilePrefix()) return;
+  if (typeof LAST_STUDY_WORD_IDS !== "undefined") LAST_STUDY_WORD_IDS = [];
+  if (typeof goToStudyFromNav === "function" &&
+      (TRAINING_MODE_ACTIVE || APP_STATE.phase !== "READY" || APP_STATE.currentView === "wordDrop")) {
+    goToStudyFromNav();
+  }
+  withAutoSyncSuppressed(() => {
+    if (!safeGet(STORAGE_KEYS.SETTINGS)) {
+      // Keep device preferences, but do not opt another user into notifications.
+      SETTINGS = { ...SETTINGS, studyReminderEnabled: false };
+      saveSettings();
+    }
+    if (loadSettings() === false) {
+      if (typeof showSyncRecoveryScreen === "function") showSyncRecoveryScreen();
+      return;
+    }
+    refreshLearningProfile();
+  });
+}
+
 // localStorage helpers and user-data migration utilities.
 
+// Stage synchronous study writes so repeated updates see one coherent snapshot.
+let stagedStudyWrites = null;
+
 function safeGet(key) {
+  if (stagedStudyWrites?.has(key)) return stagedStudyWrites.get(key);
   try {
-    return window.localStorage.getItem(key);
+    return window.localStorage.getItem(profileStorageKey(key));
   } catch (e) {
     return null;
   }
@@ -11,12 +72,16 @@ function safeGet(key) {
 // Returns false when the write failed (for example, storage quota exceeded).
 function safeSet(key, value) {
   if (typeof hasPendingSyncRecovery === "function" && hasPendingSyncRecovery()) return false;
+  if (stagedStudyWrites) {
+    stagedStudyWrites.set(key, value);
+    return true;
+  }
   return rawSet(key, value);
 }
 
 function rawSet(key, value) {
   try {
-    window.localStorage.setItem(key, value);
+    window.localStorage.setItem(profileStorageKey(key), value);
     return true;
   } catch (e) {
     return false;
@@ -30,7 +95,7 @@ function safeRemove(key) {
 
 function rawRemove(key) {
   try {
-    window.localStorage.removeItem(key);
+    window.localStorage.removeItem(profileStorageKey(key));
     return true;
   } catch (e) {
     return false;

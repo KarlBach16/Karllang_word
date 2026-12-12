@@ -105,6 +105,8 @@ const I18N_KEYS = {
   "account.sync_remote_newer_detail": "account_sync_remote_newer_detail",
   "account.offline": "account_offline",
   "account.sync_failed": "account_sync_failed",
+  "account.sync_checkpoint_failed": "account_sync_checkpoint_failed",
+  "account.sync_recovery_failed": "account_sync_recovery_failed",
   "account.sync_partial": "account_sync_partial",
   "account.sync_storage_failed": "account_sync_storage_failed",
   "account.sync_server_update": "account_sync_server_update",

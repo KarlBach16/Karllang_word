@@ -81,48 +81,17 @@ function handleTrainingStart() {
       lastHardAt: rawStats.lastHardAt || 0,
     };
 
-    const hasWrong = stats.wrongAttempts > 0;
-    const hasHard = stats.hardCount > 0;
-    const isBookmarked = stats.bookmarked;
-
-    // 🔹 1) 날짜가 있는 경우 → 진짜로 최근 30일만
-    const hasRecentMistake =
-      (stats.lastWrongAt && now - stats.lastWrongAt <= RECENT_MS) ||
-      (stats.lastHardAt && now - stats.lastHardAt <= RECENT_MS) ||
-      (!stats.lastWrongAt && !stats.lastHardAt && (hasWrong || hasHard));
-
-    let include = false;
-
-    // 틀린 단어: 최근 + 오답 존재
-    if (useMistakes && hasWrong && hasRecentMistake) {
-      include = true;
-    }
-    // hard 단어: 최근 + hard 존재
-    if (useHard && hasHard && hasRecentMistake) {
-      include = true;
-    }
-    // 북마크: 최근성과 상관없이 항상 포함
-    if (useBookmark && isBookmarked) {
-      include = true;
-    }
-
-    if (!include) continue;
+    const recent = (stamp) => !stamp || now - stamp <= RECENT_MS;
+    const wrong = useMistakes && stats.wrongAttempts > 0 && recent(stats.lastWrongAt);
+    const hard = useHard && stats.hardCount > 0 && recent(stats.lastHardAt);
+    if (!wrong && !hard && !(useBookmark && stats.bookmarked)) continue;
 
     const st = getWordState(word);
-
-    // 🔹 충분히 익힌 단어(level 높음)는 기본적으로 제외
-    //    단, 북마크는 예외로 그대로 포함
-    if (!isBookmarked && st.level >= 3) {
-      continue;
-    }
-
-    // 점수: hard + wrong (많이 문제된 애일수록 점수↑)
-    const score = stats.hardCount + stats.wrongAttempts;
-
+    const score = (hard ? stats.hardCount : 0) + (wrong ? stats.wrongAttempts : 0);
     items.push({
       word,
       state: st,
-      stats,
+      recentAt: Math.max(wrong ? stats.lastWrongAt : 0, hard ? stats.lastHardAt : 0),
       score,
     });
   }
@@ -146,9 +115,7 @@ function handleTrainingStart() {
   items.sort((a, b) => {
     if (b.score !== a.score) return b.score - a.score;
 
-    const aTime = Math.max(a.stats.lastWrongAt || 0, a.stats.lastHardAt || 0);
-    const bTime = Math.max(b.stats.lastWrongAt || 0, b.stats.lastHardAt || 0);
-    return bTime - aTime;
+    return b.recentAt - a.recentAt;
   });
 
   // 🔹 4) 드롭다운에서 "훈련 단어 수" 읽기 (없으면 기본 50개)
@@ -162,53 +129,14 @@ function handleTrainingStart() {
 
   const selectedItems = items.slice(0, maxTrainingWords);
 
-  // 🔹 5) 훈련 모드 → STUDY 모드 + KIND 매핑 (현재는 깜지 전용)
-  let trainingMode = "copy";
-  let modeKind = "cram";
-
-  if (DOM.trainingModeSelect && DOM.trainingModeSelect.value) {
-    const v = DOM.trainingModeSelect.value;
-
-    if (v === "cram") {
-      trainingMode = "copy"; // 깜지는 copy UI 재사용
-      modeKind = "cram";
-    } else if (v === "mix") {
-      // 혹시 예전 localStorage 값이 'mix'로 남아 있어도 강제로 깜지로
-      trainingMode = "copy";
-      modeKind = "cram";
-    } else {
-      // 그 외 값도 전부 깜지로 통일
-      trainingMode = "copy";
-      modeKind = "cram";
-    }
-  }
-
-  // ✅ 여기에서 한 번 "자, 드가자" 햅틱
-  if (typeof triggerHaptic === "function") {
-    triggerHaptic("medium");
-  }
-
-  // 🔹 6) 훈련 플래그를 먼저 세팅 (중요: 학습요약 숨김이 이 타이밍에 먹어야 함)
+  if (typeof triggerHaptic === "function") triggerHaptic("medium");
   TRAINING_MODE_ACTIVE = true;
-  TRAINING_MODE_KIND = modeKind;
-
-  // 그 다음에 설정/UI/번역 적용
-  SETTINGS.mode = trainingMode;
-  saveSettings();
-  hydrateSettingsToUI();
-  applyTranslations();
-
-  // (보험) 최종 상태에서 요약 숨김 다시 강제
+  TRAINING_MODE_KIND = "cram";
   updateStudyStartSummary();
 
   TRAINING_MIX_WORDS = [];
   TRAINING_MIX_INDEX = 0;
   TRAINING_MIX_STEP = 0;
-
-  TRAINING_CRAM_WORDS = [];
-  TRAINING_CRAM_INDEX = 0;
-  TRAINING_CRAM_REPEAT_INDEX = 0;
-  TRAINING_CRAM_REPEAT_TOTAL = 3; // 깜지는 각 단어당 3회 고정
 
   // 🔹 7) 현재는 깜지 모드만 사용
   const words = selectedItems.map((item) => item.word);

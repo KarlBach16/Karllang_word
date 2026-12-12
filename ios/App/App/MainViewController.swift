@@ -233,7 +233,7 @@ class MainViewController: CAPBridgeViewController, UITabBarDelegate {
         nativeSettingsController.view.isHidden = !showNativeSettings
         nativeHomeController.apply(payload: state.home)
         nativeHomeController.view.isHidden = !showNativeHome
-        nativeWordsController.apply(payload: state.words, screen: state.view)
+        if showNativeWords { nativeWordsController.apply(payload: state.words, screen: state.view) }
         nativeWordsController.view.isHidden = !showNativeWords
         nativeTrainingController.apply(payload: state.training)
         nativeTrainingController.view.isHidden = !showNativeTraining

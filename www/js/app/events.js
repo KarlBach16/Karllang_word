@@ -162,7 +162,7 @@ function attachEvents() {
       if (
         e.key === "Enter" && !e.isComposing && !ANSWER_INPUT_COMPOSING && e.keyCode !== 229 &&
         APP_STATE.phase === "QUESTION" &&
-        (SETTINGS.mode === "typing" || SETTINGS.mode === "copy")
+        (TRAINING_MODE_KIND === "cram" || SETTINGS.mode === "typing" || SETTINGS.mode === "copy")
       ) {
         handleConfirm();
       }
@@ -314,6 +314,7 @@ function attachEvents() {
         const scheduled = await scheduleStudyReminderNotification({
           requestPermission: false,
         });
+        if (scheduled === null) return;
         if (!scheduled) {
           SETTINGS.studyReminderEnabled = false;
           saveSettings();

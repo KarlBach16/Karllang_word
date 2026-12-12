@@ -30,7 +30,6 @@ const APP_STATE = {
   sessionHardCount: 0,
   sessionNormalCount: 0,
   sessionEasyCount: 0,
-  sessionSummarySaved: false,
   sessionWrongWords: [],
   currentView: "study",
 };

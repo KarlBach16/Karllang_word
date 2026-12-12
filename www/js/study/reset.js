@@ -2,9 +2,7 @@ function resetSrsForLang(lang) {
   const allWords = getAllWords();
   allWords.forEach((w) => {
     const key = getSrsKey(w.id, lang);
-    try {
-      window.localStorage.removeItem(key);
-    } catch (e) {}
+    safeRemove(key);
   });
 }
 

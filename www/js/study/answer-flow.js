@@ -178,7 +178,7 @@ function applyAnswerResult(isCorrect, item) {
 function evaluateTypingAnswer(userInput, item) {
   const word = item.word;
   const pack = t() || {};
-  const trimmed = (userInput || "").replace(/\s+/g, " ").trim();
+  const trimmed = (userInput || "").normalize("NFC").replace(/\s+/g, " ").trim();
 
   if (!trimmed) {
     if (DOM.feedback) {
@@ -192,7 +192,7 @@ function evaluateTypingAnswer(userInput, item) {
 
   const targetLang = SETTINGS.studyLang || "de";
   const form = getFormForLang(word, targetLang);
-  const baseRaw = (form.base || form.word || "").trim();
+  const baseRaw = (form.base || form.word || "").normalize("NFC").trim();
 
   // 정답 기준 텍스트가 없으면 그냥 통과
   if (!baseRaw) {
@@ -604,6 +604,10 @@ function handleConfirm() {
   }
 
   if (APP_STATE.phase === "READY") {
+    if (needsDifferentTypingLanguage()) {
+      updateStudyStartSummary();
+      return;
+    }
     buildQueue();
     if (APP_STATE.totalTarget === 0) {
       const pack = t() || {};
@@ -615,7 +619,6 @@ function handleConfirm() {
       ...getSessionAnalyticsParams(),
       target_count: APP_STATE.totalTarget,
     });
-    recordAttendanceForStudyStart();
     showNextQuestion();
     return;
   }
@@ -702,8 +705,7 @@ function handleConfirm() {
     return;
   }
 
-  if (result === "wrong") {
-    // 🔹 완전 오답 확정일 때만 오답 카운트 + 강한 햅틱 (applyAnswerResult → applyAnswerEffect(false))
+  if (result === "wrong" && (TRAINING_MODE_ACTIVE || WRONG_PRACTICE_ACTIVE)) {
     incrementWrongAttempt(item.word.id);
   }
 
@@ -719,7 +721,7 @@ function handleSkip() {
   if (!item) return;
 
   item._typingAnswerRevealed = true;
-  incrementWrongAttempt(item.word.id);
+  if (TRAINING_MODE_ACTIVE || WRONG_PRACTICE_ACTIVE) incrementWrongAttempt(item.word.id);
   applyAnswerResult(false, item);
 }
 
@@ -761,77 +763,56 @@ function handleRating(rating) {
   if (APP_STATE.phase !== "ANSWER") return;
 
   const item = APP_STATE.currentCard;
-  if (!item) return;
-
-  if (
-    SETTINGS.mode === "typing" &&
-    ((rating === "easy" && item._typingHintUsed === true) ||
-      (rating !== "hard" && item._typingAnswerRevealed === true))
-  ) {
+  if (!item || item !== APP_STATE.queue[0] || !["hard", "normal", "easy"].includes(rating)) return;
+  if (TRAINING_MODE_ACTIVE || WRONG_PRACTICE_ACTIVE) return;
+  if (isRatingRestricted(item, rating)) {
     updateRatingButtonsForHint(item);
     return;
   }
 
-  if (typeof triggerHaptic === "function") {
-    triggerHaptic("light");
-  }
-
   const today = nowDay();
-  const prevState = item.state || {
-    id: item.word.id,
-    level: 0,
-    lastReviewed: 0,
-    nextDue: 0,
-    isNew: item.isNew,
-  };
-
-  let level = prevState.level || 0;
-
-  if (rating === "hard") {
-    level = Math.max(1, level);
-  } else if (rating === "normal") {
-    level = Math.min(SRS_LEVELS.length - 1, level + 1);
-  } else if (rating === "easy") {
-    level = Math.min(SRS_LEVELS.length - 1, level + 2);
+  const previous = getWordState(item.word);
+  const failed = item._sessionAnswerCorrect === false || item._typingAnswerRevealed;
+  const recall = APP_STATE.sessionMode === "typing" && !item._typingHintUsed && !failed;
+  let level = previous.level;
+  let nextDue = previous.nextDue;
+  if (failed || rating === "hard") {
+    level = 1;
+    nextDue = today + 1;
+  } else if (previous.isNew || (previous.lastReviewed < today && previous.nextDue <= today)) {
+    // Exposure starts a review cycle. Only unaided recall advances it.
+    level = recall ? Math.min(5, level + (rating === "easy" ? 2 : 1)) : Math.max(1, level);
+    nextDue = today + (recall ? SRS_INTERVALS[level] : 1);
   }
 
-  const interval = SRS_INTERVALS[level] || 1;
-  const nextDue = today + interval;
-
-  const newState = {
-    id: prevState.id,
-    level,
-    lastReviewed: today,
-    nextDue,
-    isNew: false,
-  };
-  saveWordState(newState);
-
-  const stats = getStats();
-  stats.totalReviewed += 1;
-
-  if (item.isNew) {
-    stats.newLearned += 1;
-    APP_STATE.newCount += 1;
-  } else {
-    APP_STATE.reviewCount += 1;
+  const saved = commitStudyWrites(() => {
+    saveWordState({ id: item.word.id, level, lastReviewed: today, nextDue, isNew: false });
+    const stats = getStats();
+    stats.totalReviewed++;
+    if (item.isNew) stats.newLearned++;
+    saveStats(stats);
+    setWordStatsById(String(item.word.id), (s) => ({
+      ...s,
+      wrongAttempts: (s.wrongAttempts || 0) + (failed ? 1 : 0),
+      lastWrongAt: failed ? Date.now() : s.lastWrongAt || 0,
+      hardCount: (s.hardCount || 0) + (rating === "hard" ? 1 : 0),
+      lastHardAt: rating === "hard" ? Date.now() : s.lastHardAt || 0,
+      level,
+    }));
+    recordDailyRating(item, rating);
+  });
+  if (!saved) {
+    showStudySaveError();
+    return;
   }
-  saveStats(stats);
 
+  APP_STATE.currentCard = null;
+  APP_STATE.queue.shift();
+  if (item.isNew) APP_STATE.newCount++;
+  else APP_STATE.reviewCount++;
   recordSessionResult(item, rating);
-
-  const wordId = String(item.word.id);
-  setWordStatsById(wordId, (s) => ({
-    ...s,
-    hardCount: rating === "hard" ? (s.hardCount || 0) + 1 : s.hardCount || 0,
-    // 🔹 hard 선택했을 때만 최근 시각 갱신
-    lastHardAt: rating === "hard" ? Date.now() : s.lastHardAt || 0,
-    level,
-  }));
-
-  if (APP_STATE.queue.length > 0) {
-    APP_STATE.queue.shift();
-  }
+  if (typeof triggerHaptic === "function") triggerHaptic("light");
+  renderAttendance();
   APP_STATE.completed += 1;
 
   updateCefrProgress();

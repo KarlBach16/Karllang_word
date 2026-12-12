@@ -71,7 +71,8 @@ function getShareCardData(summary = getDailySummary()) {
     : [];
   const total = Number(summary.total) || 0;
   const correct = Number(summary.correct) || 0;
-  const accuracy = total > 0 ? `${Math.round((correct / total) * 100)}%` : "0%";
+  const graded = correct + (Number(summary.wrong) || 0);
+  const accuracy = graded ? `${Math.round((correct / graded) * 100)}%` : "—";
   const streakDays = getLearningStreakDays(summary);
 
   return {

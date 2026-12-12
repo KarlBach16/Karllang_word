@@ -1,11 +1,24 @@
+let questionTimer = null;
+
+function cancelQuestionTransition() {
+  clearTimeout(questionTimer);
+  questionTimer = null;
+  DOM.mainCard?.classList.remove("swapping");
+}
+
 function showNextQuestion() {
+  cancelQuestionTransition();
+  APP_STATE.currentCard = null;
+  setPhase("QUESTION");
+  if (DOM.mainBtn) DOM.mainBtn.disabled = false;
   // 1. 카드 페이드 아웃 (꿀렁거림 숨기기용)
   if (DOM.mainCard) {
     DOM.mainCard.classList.add("swapping");
   }
 
   // 0.15초(CSS 시간) 뒤에 내용 교체하고 다시 보여줌
-  setTimeout(() => {
+  questionTimer = setTimeout(() => {
+    questionTimer = null;
     // ------------------------------------------------
     // (여기부터는 원래 로직 그대로)
     // ------------------------------------------------
@@ -34,6 +47,7 @@ function showNextQuestion() {
     const item = APP_STATE.queue[0];
     APP_STATE.currentCard = item;
     TYPING_HINT_COUNT = 0;
+    delete item._sessionAnswerCorrect;
     item._typingHintUsed = false;
     item._typingAnswerRevealed = false;
 
@@ -61,7 +75,9 @@ function showNextQuestion() {
     }
 
     const side = getDisplayWordSide(item.word);
-    const hintText = getPosWithMeaning(item.word);
+    const clue = getTypingPromptClue(item.word);
+    const hintText = [getPosWithMeaning(item.word), clue].filter(Boolean).join("  /  ");
+    if (clue && !clue.includes("·")) item._typingHintUsed = true;
 
     if (DOM.questionDisplay) {
       // fadeSwapText 대신 그냥 textContent 써도 됨 (카드가 통째로 페이드되니까)

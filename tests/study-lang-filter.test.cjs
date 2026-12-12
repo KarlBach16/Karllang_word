@@ -134,7 +134,8 @@ test("a single Polish bookmark starts Cram", () => {
   app.run(`setWordStatsById(${JSON.stringify(String(word.id))}, (s) => ({ ...s, bookmarked: true }))`);
   app.calls.length = 0;
 
-  app.run("handleTrainingStart()");
+  app.run('SETTINGS.mode = "typing"; handleTrainingStart()');
+  assert.equal(app.run("SETTINGS.mode"), "typing");
 
   assert.equal(app.run("JSON.stringify(TRAINING_CRAM_WORDS.map((w) => w.id))"), JSON.stringify([word.id]));
   assert.ok(app.calls.includes("showCramQuestion"));
@@ -150,4 +151,41 @@ test("Polish Word Drop has a non-empty normal pool", () => {
     return Object.fromEntries(Object.entries(pools).map(([k, v]) => [k, Array.isArray(v) ? v.length : v]));
   })()`);
   assert.ok(pools.allWords > 0 && pools.normalWords > 0, `pools: ${JSON.stringify(pools)}`);
+});
+
+test("Cram uses independent timestamps and includes recent errors at high levels", () => {
+  const app = studyContext();
+  setStudyLang(app, "de");
+  app.storage.clear();
+  app.DOM.trainingSourceMistakes.classList.contains = () => true;
+  app.DOM.trainingSourceBookmark.classList.contains = () => false;
+  app.run(`
+    const [old, recent] = getAllWords();
+    setWordStatsById(old.id, () => ({wrongAttempts:2,hardCount:1,
+      lastWrongAt:Date.now()-35*86400000,lastHardAt:Date.now()}));
+    setWordStatsById(recent.id, () => ({wrongAttempts:1,lastWrongAt:Date.now()}));
+    saveWordState({id:recent.id,level:5,isNew:false});
+    handleTrainingStart();
+  `);
+  assert.equal(app.run("TRAINING_CRAM_WORDS.length"), 1);
+  assert.equal(app.run("TRAINING_CRAM_WORDS[0].id === recent.id"), true);
+});
+
+test("Word Drop source switches change bonus pools and leave a normal pool", () => {
+  const app = studyContext();
+  setStudyLang(app, "fr");
+  app.storage.clear();
+  app.run(`setWordStatsById(getAllWords()[0].id, () => ({hardCount:1,bookmarked:true}))`);
+  app.DOM.trainingSourceMistakes.classList.contains = () => false;
+  app.DOM.trainingSourceHard.classList.contains = () => true;
+  app.DOM.trainingSourceBookmark.classList.contains = () => false;
+  const hardOnly = app.run("buildWordDropPools()");
+  assert.equal(hardOnly.mistakeWords.length, 1);
+  assert.equal(hardOnly.bookmarkedWords.length, 0);
+  app.DOM.trainingSourceHard.classList.contains = () => false;
+  app.DOM.trainingSourceBookmark.classList.contains = () => true;
+  const bookmarked = app.run("buildWordDropPools()");
+  assert.equal(bookmarked.mistakeWords.length, 0);
+  assert.equal(bookmarked.bookmarkedWords.length, 1);
+  assert.ok(bookmarked.normalWords.length);
 });

@@ -70,7 +70,7 @@ public class MainActivity extends BridgeActivity {
         nativeSettingsView.setVisibility(showNativeSettings ? View.VISIBLE : View.GONE);
         nativeHomeView.apply(state.getHome());
         nativeHomeView.setVisibility(showNativeHome ? View.VISIBLE : View.GONE);
-        nativeWordsView.apply(state.getWords(), state.getView());
+        if (showNativeWords) nativeWordsView.apply(state.getWords(), state.getView());
         nativeWordsView.setVisibility(showNativeWords ? View.VISIBLE : View.GONE);
         nativeTrainingView.apply(state.getTraining());
         nativeTrainingView.setVisibility(showNativeTraining ? View.VISIBLE : View.GONE);

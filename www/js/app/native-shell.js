@@ -9,7 +9,7 @@ const NativeHaptics = window.Capacitor
 
 async function triggerHaptic(type) {
   // 설정에서 끄면 바로 무시
-  if (window.SETTINGS && SETTINGS.hapticEnabled === false) {
+  if (SETTINGS.hapticEnabled === false) {
     return;
   }
 
@@ -68,8 +68,6 @@ const NativeApp = window.Capacitor
   : null;
 
 let LAST_BACK_TIME = 0;
-let LAST_NATIVE_INACTIVE_AT = 0;
-let NATIVE_RESUME_INTRO_TIMER = null;
 const FORCE_START_SCREEN_FOR_DESIGN = false;
 
 function prepareIntroVisual() {
@@ -90,6 +88,10 @@ function showSystemToast(message, duration = 1500) {
 }
 
 function handleAndroidBack() {
+  if (DOM.shareCardOverlay?.classList.contains("active")) {
+    closeShareCardModal();
+    return;
+  }
   // 1) 단어 상세 오버레이 열려 있으면 닫기
   if (DOM.detailOverlay && DOM.detailOverlay.classList.contains("active")) {
     closeWordDetail();
@@ -103,8 +105,7 @@ function handleAndroidBack() {
       "학습을 종료하고 학습 시작 화면으로 돌아갈까요?",
     );
     if (window.confirm(msg)) {
-      showReadyState();
-      showView("study");
+      goToStudyFromNav();
     }
     return;
   }
@@ -121,8 +122,7 @@ function handleAndroidBack() {
 
   // 4) 세션 완료(FINISHED) 또는 다른 탭에 있으면 → Study 뷰로
   if (APP_STATE.phase === "FINISHED") {
-    showReadyState();
-    showView("study");
+    goToStudyFromNav();
     return;
   }
 
@@ -151,108 +151,19 @@ function setupAndroidBackHandler() {
   });
 }
 
-function shouldResetToStudyOnNativeResume() {
-  if (typeof hasAuthReturnView === "function" && hasAuthReturnView()) {
-    return false;
-  }
-  if (APP_STATE.phase === "QUESTION" || APP_STATE.phase === "ANSWER") {
-    return false;
-  }
-  if (
-    typeof WORD_DROP_STATE !== "undefined" &&
-    (WORD_DROP_STATE.active || WORD_DROP_STATE.pendingStart)
-  ) {
-    return false;
-  }
-  return APP_STATE.currentView !== "study";
-}
-
-function shouldShowIntroOnNativeResume() {
-  if (typeof hasAuthReturnView === "function" && hasAuthReturnView()) {
-    return false;
-  }
-  if (APP_STATE.phase === "QUESTION" || APP_STATE.phase === "ANSWER") {
-    return false;
-  }
-  if (
-    typeof WORD_DROP_STATE !== "undefined" &&
-    (WORD_DROP_STATE.active || WORD_DROP_STATE.pendingStart)
-  ) {
-    return false;
-  }
-  return true;
-}
-
-function resetToStudyOnNativeResume() {
-  if (!shouldResetToStudyOnNativeResume()) return;
-
-  showView("study");
-  if (typeof showReadyState === "function") {
-    showReadyState();
-  }
-}
-
-function showIntroThenStudyOnNativeResume() {
-  if (!shouldShowIntroOnNativeResume()) return;
-
-  const introScreen = document.getElementById("introScreen");
-  const startScreen = document.getElementById("startScreen");
-  const appScreen = document.getElementById("app");
-  const body = document.body;
-
-  if (NATIVE_RESUME_INTRO_TIMER) {
-    clearTimeout(NATIVE_RESUME_INTRO_TIMER);
-    NATIVE_RESUME_INTRO_TIMER = null;
-  }
-
-  if (!introScreen || !appScreen) {
-    resetToStudyOnNativeResume();
-    return;
-  }
-
-  if (startScreen) startScreen.style.display = "none";
-  appScreen.style.display = "none";
-  introScreen.style.display = "flex";
-  body.classList.add("state-intro");
-  body.classList.remove("state-start");
-
-  NATIVE_RESUME_INTRO_TIMER = setTimeout(() => {
-    NATIVE_RESUME_INTRO_TIMER = null;
-    body.classList.remove("state-intro", "state-start");
-    introScreen.style.display = "none";
-    if (startScreen) startScreen.style.display = "none";
-    appScreen.style.display = "flex";
-    showView("study");
-    if (typeof showReadyState === "function") {
-      showReadyState();
-    }
-  }, 1100);
+function refreshViewOnResume() {
+  syncAppViewportHeight();
+  updateKeyboardModeChrome();
+  scheduleNativeChromeUpdate({ force: true });
 }
 
 function setupNativeResumeViewHandler() {
-  if (!NativeApp || typeof NativeApp.addListener !== "function") return;
+  if (!NativeApp?.addListener) return;
   NativeApp.addListener("appStateChange", (state) => {
-    if (!state?.isActive) {
-      LAST_NATIVE_INACTIVE_AT = Date.now();
-      return;
-    }
-
-    if (!LAST_NATIVE_INACTIVE_AT) return;
-    showIntroThenStudyOnNativeResume();
+    if (state?.isActive) refreshViewOnResume();
   });
-
-  NativeApp.addListener("resume", () => {
-    LAST_NATIVE_INACTIVE_AT = LAST_NATIVE_INACTIVE_AT || Date.now();
-    showIntroThenStudyOnNativeResume();
-  });
-
+  NativeApp.addListener("resume", refreshViewOnResume);
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") {
-      LAST_NATIVE_INACTIVE_AT = Date.now();
-      return;
-    }
-    if (document.visibilityState === "visible") {
-      showIntroThenStudyOnNativeResume();
-    }
+    if (document.visibilityState === "visible") refreshViewOnResume();
   });
 }

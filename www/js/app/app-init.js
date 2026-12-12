@@ -1,14 +1,55 @@
 // App initialization and first-screen bootstrap.
 
 function showSyncRecoveryScreen() {
+  const settings = parseStoredJson(safeGet(STORAGE_KEYS.SETTINGS), {});
+  const pack = TRANSLATIONS[settings?.uiLang || detectInitialUiLang()] || TRANSLATIONS.en;
+  const panel = document.createElement("main");
+  panel.style.cssText = "padding: max(32px,env(safe-area-inset-top)) 24px 32px; overflow:auto; max-height:100dvh";
   const message = document.createElement("p");
-  const retry = document.createElement("button");
-  const korean = (navigator.language || "").startsWith("ko");
-  message.textContent = korean ? "학습 기록 복구가 필요합니다. 저장 공간을 확보한 후 다시 시도하세요." :
-    "Learning data recovery is pending. Free some storage, then retry.";
-  retry.textContent = korean ? "복구 다시 시도" : "Retry recovery";
-  retry.onclick = () => window.location.reload();
-  document.body.replaceChildren(message, retry);
+  message.textContent = pack.account_sync_recovery_failed;
+  panel.appendChild(message);
+  const button = (label, action) => {
+    const element = document.createElement("button");
+    element.type = "button";
+    element.className = "btn btn-secondary";
+    element.style.marginTop = "16px";
+    element.textContent = label;
+    element.onclick = action;
+    panel.appendChild(element);
+  };
+  button(pack.recovery_retry, () => window.location.reload());
+  button(pack.recovery_export, () => {
+    const records = Object.fromEntries(listKarlLangStorageKeys().map(key => [key, safeGet(key)]));
+    const json = JSON.stringify(records);
+    const file = new File([json], "karllang-recovery.json", { type: "application/json" });
+    if (navigator.canShare?.({ files: [file] })) {
+      navigator.share({ files: [file] }).catch(() => {});
+      return;
+    }
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(file);
+    link.download = file.name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+    // Some WebViews do not support blob downloads. Keep a selectable fallback.
+    const field = panel.querySelector("textarea") || document.createElement("textarea");
+    field.readOnly = true;
+    field.style.cssText = "width:100%;height:160px;user-select:text";
+    field.value = json;
+    panel.appendChild(field);
+    field.select();
+  });
+  for (const key of listSyncBackupKeys().reverse()) {
+    const backup = readSyncBackup(key);
+    if (!backup || !backup.createdAt || !backup.data[STORAGE_KEYS.USER_DATA_SCHEMA]) continue;
+    const label = pack.recovery_restore + " · " + new Date(backup.createdAt).toLocaleString();
+    button(label, () => {
+      if (!window.confirm(label + "\n" + pack.recovery_confirm)) return;
+      const journal = JSON.stringify({ backupKey: key });
+      if (writeVerifiedStorageItem(SYNC_APPLY_JOURNAL_KEY, journal, rawSet)) window.location.reload();
+    });
+  }
+  document.body.replaceChildren(panel);
 }
 
 function init() {
@@ -105,7 +146,10 @@ document.addEventListener("DOMContentLoaded", () => {
       SETTINGS.studyLang = DOM.startStudyLang.value;
     }
     SETTINGS.seenOnboarding = true;
+    CURRENT_LANG = SETTINGS.uiLang;
     saveSettings();
+    hydrateSettingsToUI();
+    initTtsVoices();
   }
 
   function enterAppAfterStart() {
@@ -218,7 +262,6 @@ document.addEventListener("DOMContentLoaded", () => {
   if (DOM.startAppleLoginBtn) {
     DOM.startAppleLoginBtn.addEventListener("click", () => {
       saveStartSelections();
-      saveAuthReturnView("study");
       signInWithApple();
     });
   }
@@ -226,7 +269,6 @@ document.addEventListener("DOMContentLoaded", () => {
   if (DOM.startGoogleLoginBtn) {
     DOM.startGoogleLoginBtn.addEventListener("click", () => {
       saveStartSelections();
-      saveAuthReturnView("study");
       signInWithGoogle();
     });
   }

@@ -21,9 +21,12 @@ function listKarlLangStorageKeys() {
   const keys = [];
   if (typeof window === "undefined" || !window.localStorage) return keys;
 
+  const prefix = profilePrefix();
   for (let idx = 0; idx < window.localStorage.length; idx += 1) {
     const key = window.localStorage.key(idx);
-    if (key && key.startsWith("karllang")) keys.push(key);
+    if (!key?.startsWith(prefix + "karllang")) continue;
+    const logical = key.slice(prefix.length);
+    if (logical !== STORAGE_KEYS.AUTH_RETURN_VIEW && logical !== SYNC_DEVICE_ID_KEY) keys.push(logical);
   }
   return keys;
 }
@@ -56,9 +59,13 @@ function writeVerifiedStorageItem(key, value, write = safeSet) {
 
 function readSyncBackup(backupKey) {
   const payload = parseStoredJson(safeGet(backupKey), null);
-  return payload && payload.data && typeof payload.data === "object"
-    ? payload
-    : null;
+  const data = payload?.data;
+  if (!isSyncBackupKey(backupKey) || !data || typeof data !== "object" || Array.isArray(data)) return null;
+  const entries = Object.entries(data);
+  if (!entries.length || entries.some(([key, value]) => !key.startsWith("karllang") ||
+      isSyncBookkeepingKey(key) || typeof value !== "string")) return null;
+  if (payload.checksum && payload.checksum !== hashSyncValue(data)) return null;
+  return payload;
 }
 
 // Removes the oldest backups beyond the count/size limits. `keepKey` (the backup
@@ -92,9 +99,11 @@ function createSyncBackupKey() {
 // room and the write is retried once. The newest existing backup is kept.
 function backupCurrentLocalSyncData() {
   const backupKey = createSyncBackupKey();
+  const data = getCurrentKarlLangStorageSnapshot();
   const raw = JSON.stringify({
     createdAt: new Date().toISOString(),
-    data: getCurrentKarlLangStorageSnapshot(),
+    checksum: hashSyncValue(data),
+    data,
   });
 
   let stored = writeVerifiedStorageItem(backupKey, raw);
@@ -154,10 +163,55 @@ function restoreLocalSyncBackup(backupKey) {
   return ok;
 }
 
+// Journal only the keys touched by a rating, never the entire vocabulary.
+function commitStudyWrites(collect) {
+  if (hasPendingSyncRecovery() || stagedStudyWrites) return false;
+  const writes = new Map();
+  stagedStudyWrites = writes;
+  try {
+    withAutoSyncSuppressed(collect);
+  } finally {
+    stagedStudyWrites = null;
+  }
+  const previous = Array.from(writes.keys(), key => [key, safeGet(key)]);
+  const journal = JSON.stringify({ previous, kind: "study", checksum: hashSyncValue(previous) });
+  if (!writeVerifiedStorageItem(SYNC_APPLY_JOURNAL_KEY, journal)) return false;
+  for (const [key, value] of writes) {
+    if (!writeVerifiedStorageItem(key, value, rawSet)) {
+      recoverInterruptedSyncApply();
+      return false;
+    }
+  }
+  if (!removeVerified(SYNC_APPLY_JOURNAL_KEY)) {
+    recoverInterruptedSyncApply();
+    return false;
+  }
+  scheduleAutoSyncPush("study");
+  if (typeof SHARE_CARD_CACHE !== "undefined") SHARE_CARD_CACHE = null;
+  return true;
+}
+
+function restoreStudyWrites(previous) {
+  if (!Array.isArray(previous) || !previous.length || !previous.every(pair =>
+    Array.isArray(pair) && pair.length === 2 && typeof pair[0] === "string" &&
+    (pair[0].startsWith(STORAGE_KEYS.SRS_PREFIX) ||
+      [STORAGE_KEYS.DAILY_SUMMARY, STORAGE_KEYS.STATS, STORAGE_KEYS.ATTENDANCE].includes(pair[0])) &&
+    (pair[1] === null || typeof pair[1] === "string"))) return false;
+  // Release space from new keys before restoring old values.
+  previous.sort((a, b) => Number(a[1] !== null) - Number(b[1] !== null));
+  return previous.every(([key, value]) => safeGet(key) === value ||
+    (value === null ? removeVerified(key) : writeVerifiedStorageItem(key, value, rawSet)));
+}
+
 function recoverInterruptedSyncApply() {
   if (!hasPendingSyncRecovery()) return "clean";
   const journal = parseStoredJson(safeGet(SYNC_APPLY_JOURNAL_KEY), null);
-  if (journal?.backupKey && restoreLocalSyncBackup(journal.backupKey) &&
+  const restored = journal?.kind === "study"
+    ? Array.isArray(journal.previous) &&
+      (!journal.checksum || journal.checksum === hashSyncValue(journal.previous)) &&
+      restoreStudyWrites(journal.previous)
+    : journal?.backupKey && restoreLocalSyncBackup(journal.backupKey);
+  if (restored &&
       removeVerified(SYNC_APPLY_JOURNAL_KEY)) return "recovered";
   return "recovery_failed";
 }
@@ -274,13 +328,7 @@ function applyRemoteLocalPreview(localPreview, baseline) {
     clearStudyWordSetCache();
   });
 
-  hydrateSettingsToUI();
-  refreshUiLangSelectLabels();
-  applyTranslations();
-  updateCefrProgress();
-  updateStudyStartSummary();
-  renderAttendance();
-  showReadyState();
+  refreshLearningProfile();
 
   const summary = {
     backupKey,
@@ -291,4 +339,20 @@ function applyRemoteLocalPreview(localPreview, baseline) {
   };
   console.info("[sync] remote local preview applied.", summary);
   return summary;
+}
+
+function refreshLearningProfile() {
+  if (typeof SHARE_CARD_CACHE !== "undefined") SHARE_CARD_CACHE = null;
+  hydrateSettingsToUI();
+  refreshUiLangSelectLabels();
+  applyTranslations();
+  if (typeof initTtsVoices === "function") initTtsVoices();
+  if (typeof ensureStudyReminderSchedule === "function") ensureStudyReminderSchedule();
+  updateCefrProgress();
+  updateStudyStartSummary();
+  renderAttendance();
+  showReadyState();
+  if (typeof renderWordbookIfNeeded === "function") renderWordbookIfNeeded();
+  if (typeof clearSearchView === "function") clearSearchView();
+  if (typeof closeWordDetail === "function" && DOM.detailOverlay?.classList.contains("active")) closeWordDetail();
 }

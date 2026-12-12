@@ -190,7 +190,7 @@ STORAGE_KEYS = {
 ```js
 {
   de: {
-    day: 20613,
+    day: "2026-12-12",
     total: 0,
     newCount: 0,
     reviewCount: 0,
@@ -207,7 +207,7 @@ STORAGE_KEYS = {
 
 주의:
 
-- 현재 day는 `Math.floor(Date.now() / 86400000)` 기반이다.
+- 오늘 요약의 day는 기기 현지 날짜(YYYY-MM-DD)를 쓴다.
 - 서버 저장 시 timezone/date key 기준을 별도로 정해야 한다.
 
 ### 3.7 Study Word Set
@@ -219,7 +219,7 @@ STORAGE_KEYS = {
 용도:
 
 - 현재 학습 단어 세트 고정
-- 사용자가 `새 단어 세트` 버튼을 누르기 전까지 같은 세트를 유지
+- 현지 날짜와 학습 조건이 같으면 세트를 유지한다. `새 단어 세트`를 누르면 다시 구성한다.
 
 v1 서버 sync 대상에서는 제외하는 것을 권장한다.
 

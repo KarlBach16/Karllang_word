@@ -30,12 +30,12 @@ function getStoredSrsStatesByLang() {
   const result = {};
   if (typeof window === "undefined" || !window.localStorage) return result;
 
+  const keys = listKarlLangStorageKeys();
   ALLOWED_STUDY_LANGS.forEach((lang) => {
     const prefix = `${STORAGE_KEYS.SRS_PREFIX}${lang}_`;
     const states = {};
 
-    for (let idx = 0; idx < window.localStorage.length; idx += 1) {
-      const key = window.localStorage.key(idx);
+    for (const key of keys) {
       if (!key || !key.startsWith(prefix)) continue;
 
       const wordId = key.slice(prefix.length);

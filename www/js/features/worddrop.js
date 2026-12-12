@@ -5,6 +5,7 @@ const WORD_DROP_STATE = {
   pendingStart: false,
   rafId: null,
   startTimerId: null,
+  nextTimerId: null,
   countdownTimerId: null,
   countdownValue: 0,
   currentWord: null,
@@ -128,15 +129,18 @@ function buildWordDropPools() {
     normalLevels.has(getNormalizedCefrLevel(word)),
   );
 
+  const useWrong = DOM.trainingSourceMistakes?.classList.contains("is-on");
+  const useHard = DOM.trainingSourceHard?.classList.contains("is-on");
+  const useBookmark = DOM.trainingSourceBookmark?.classList.contains("is-on");
   const mistakeWords = [];
   const bookmarkedWords = [];
 
   allWords.forEach((word) => {
     const stats = statsById[String(word.id)] || {};
-    if ((stats.wrongAttempts || 0) > 0) {
+    if ((useWrong && stats.wrongAttempts > 0) || (useHard && stats.hardCount > 0)) {
       mistakeWords.push(word);
     }
-    if (stats.bookmarked) {
+    if (useBookmark && stats.bookmarked) {
       bookmarkedWords.push(word);
     }
   });
@@ -243,10 +247,10 @@ function completeWordDropItem({ missed }) {
 
   if (missed) {
     playWordDropMissEffect();
-    setTimeout(finishOrNext, 90);
+    WORD_DROP_STATE.nextTimerId = setTimeout(finishOrNext, 90);
   } else {
     playWordDropHitEffect();
-    setTimeout(finishOrNext, 130);
+    WORD_DROP_STATE.nextTimerId = setTimeout(finishOrNext, 130);
   }
 }
 
@@ -577,6 +581,8 @@ function runWordDropFrame(timestamp) {
 }
 
 function stopWordDrop() {
+  clearTimeout(WORD_DROP_STATE.nextTimerId);
+  WORD_DROP_STATE.nextTimerId = null;
   WORD_DROP_STATE.active = false;
   WORD_DROP_STATE.pendingStart = false;
   if (WORD_DROP_STATE.startTimerId) {
@@ -646,7 +652,7 @@ function endWordDrop() {
     DOM.wordDropReviewBtn.style.display =
       WORD_DROP_STATE.mistakeWords.length > 0 ? "inline-block" : "none";
   }
-  prepareShareCard(dailySummary);
+  if (dailySummary) prepareShareCard(dailySummary);
 }
 
 function startWordDrop() {

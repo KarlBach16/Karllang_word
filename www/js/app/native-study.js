@@ -101,7 +101,7 @@ function getNativeStudyPayload() {
     feedbackTone: DOM.feedback?.textContent?.trim() ? "warning" : "default",
     prompt: DOM.questionDisplay?.textContent?.trim() || "",
     startLabel: DOM.mainBtn?.textContent?.trim() || "",
-    startDisabled: startState.disabled,
+    startDisabled: startState.disabled || needsDifferentTypingLanguage(),
     startLoading: startState.loading,
     rows: [
       {

@@ -95,19 +95,17 @@ function handleTypingHint() {
   }
 }
 
+function isRatingRestricted(item, rating) {
+  if (!item || SETTINGS.mode !== "typing") return false;
+  if (item._typingAnswerRevealed || item._sessionAnswerCorrect === false) return rating !== "hard";
+  return item._typingHintUsed && rating === "easy";
+}
+
 function updateRatingButtonsForHint(item) {
   if (!DOM.ratingButtons) return;
-
-  const shouldDisableEasy =
-    item && item._typingHintUsed === true && SETTINGS.mode === "typing";
-  const shouldAllowOnlyHard =
-    item && item._typingAnswerRevealed === true && SETTINGS.mode === "typing";
-
   DOM.ratingButtons.forEach((btn) => {
     const rating = btn.getAttribute("data-rating");
-    const shouldDisable =
-      (shouldDisableEasy && rating === "easy") ||
-      (shouldAllowOnlyHard && rating !== "hard");
+    const shouldDisable = !!isRatingRestricted(item, rating);
     btn.disabled = shouldDisable;
     btn.classList.toggle("rating-disabled", shouldDisable);
   });

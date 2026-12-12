@@ -1,5 +1,18 @@
+function studySetFilterKey() {
+  const level = (SETTINGS.newWordCefr || "all").toUpperCase();
+  const category = (SETTINGS.newWordCategory || "all").toLowerCase();
+  const goal = parseInt(SETTINGS.goalTyping, 10) || 5;
+  return `${getCurrentStudyLang()}|${level}|${category}|goal:${goal}`;
+}
+
+function hasTodaysStudySet() {
+  const set = loadStudyWordSet();
+  return set.ids.length > 0 && set.day === getLocalDateKey() && set.filterKey === studySetFilterKey();
+}
+
 function buildQueue() {
   const today = nowDay();
+  const day = getLocalDateKey();
 
   let cefrFilter = SETTINGS.newWordCefr;
   if (!cefrFilter || cefrFilter === "" || cefrFilter === null) {
@@ -20,20 +33,22 @@ function buildQueue() {
     .toString()
     .toLowerCase();
 
-  const studyLang = SETTINGS.studyLang || "de";
   let target = parseInt(SETTINGS.goalTyping, 10);
   if (!target || target < 1) {
     target = 5;
   }
 
-  const filterKey = `${studyLang}|${cefrFilter}|${catFilter}|goal:${target}`;
+  const filterKey = studySetFilterKey();
   const storedStudySet = loadStudyWordSet();
   const memoryCacheMatches =
     LAST_STUDY_WORD_IDS &&
     LAST_STUDY_WORD_IDS.length > 0 &&
     LAST_STUDY_META &&
-    LAST_STUDY_META.filterKey === filterKey;
-  const storedCacheMatches = storedStudySet.filterKey === filterKey;
+    LAST_STUDY_META.day === day && LAST_STUDY_META.filterKey === filterKey;
+  const storedCacheMatches =
+    !LAST_STUDY_WORD_IDS.length &&
+    storedStudySet.day === day &&
+    storedStudySet.filterKey === filterKey;
   const cachedIds = memoryCacheMatches
     ? LAST_STUDY_WORD_IDS
     : storedCacheMatches
@@ -68,8 +83,8 @@ function buildQueue() {
       resetSessionReport();
       LAST_STUDY_WORD_IDS = queue.map((item) => String(item.word.id));
       LAST_STUDY_META = {
-        day: storedStudySet.day || today,
-        filterKey: storedStudySet.filterKey || filterKey,
+        day,
+        filterKey,
       };
 
       return;
@@ -114,10 +129,7 @@ function buildQueue() {
   });
 
   due.sort((a, b) => {
-    if (a.state.level !== b.state.level) {
-      return a.state.level - b.state.level;
-    }
-    return a.state.nextDue - b.state.nextDue;
+    return a.state.nextDue - b.state.nextDue || a.state.level - b.state.level;
   });
 
   function shuffleArray(arr) {
@@ -150,8 +162,8 @@ function buildQueue() {
 
   LAST_STUDY_WORD_IDS = queue.map((item) => String(item.word.id));
   LAST_STUDY_META = {
-    day: today,
-    filterKey: filterKey,
+    day,
+    filterKey,
   };
   saveStudyWordSet(LAST_STUDY_WORD_IDS, LAST_STUDY_META);
 }

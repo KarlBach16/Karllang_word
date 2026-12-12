@@ -25,9 +25,11 @@ function updateCefrProgress() {
 
   const total = {};
   const done = {};
+  const practiced = {};
   levels.forEach((lvl) => {
     total[lvl] = 0;
     done[lvl] = 0;
+    practiced[lvl] = 0;
   });
 
   allWords.forEach((w) => {
@@ -38,7 +40,8 @@ function updateCefrProgress() {
     total[rawLevel] += 1;
 
     const st = getWordState(w);
-    if (st.level > 0) {
+    if (st.level > 0) practiced[rawLevel]++;
+    if (st.level >= 2) {
       done[rawLevel] += 1;
     }
   });
@@ -50,9 +53,10 @@ function updateCefrProgress() {
 
     const tTotal = total[lvl] || 0;
     const tDone = done[lvl] || 0;
-    const percent = tTotal > 0 ? Math.round((tDone / tTotal) * 100) : 0;
+    const percent = tTotal > 0 ? (tDone / tTotal) * 100 : 0;
 
     bar.style.width = tTotal > 0 ? `${percent}%` : "0%";
-    label.textContent = `${tDone}/${tTotal} (${percent}%)`;
+    const seen = trKey("cefr_practiced", "Practiced {n}").replace("{n}", practiced[lvl]);
+    label.textContent = `${seen} · ${tDone}/${tTotal}`;
   });
 }

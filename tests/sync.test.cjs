@@ -663,6 +663,10 @@ test("first upload failure restores the buttons and keeps the choice (A07)", asy
   assert.equal(device.DOM.accountSyncUploadBtn.disabled, false);
   assert.equal(device.DOM.accountSyncPanel.hidden, false);
   assert.equal(statusKey(device), "account.sync_failed");
+  assert.equal(syncState(device).ownerUserId, null);
+  device.client.gate = null;
+  await device.drive(device.run("runManualRemoteSyncCheck()"));
+  assert.equal(choiceKind(device), "first");
   assert.equal(await serverCount(db, "user_word_progress", USER_A), 0);
 });
 
@@ -745,4 +749,96 @@ test("server commit followed by checkpoint failure stops before the next batch",
   assert.equal(rpcCalls(device).length - before, 1);
   assert.equal(device.run(`canAutoPushForUser("${USER_A}")`), false);
   await db.close();
+});
+
+test("pending account choices isolate studies, daily summaries and uploads across restarts", async () => {
+  const db = await createTestDatabase();
+  await createUser(db, USER_A);
+  await createUser(db, USER_B);
+  await createLinkedDevice(db, USER_B, { words: 2 });
+  const app = await createLinkedDevice(db, USER_A);
+  app.run('saveDailySummary({...getDailySummary(),total:77,difficultWords:[{id:"only-A"}]})');
+  await signOut(app);
+  await signIn(app, USER_B);
+  assert.equal(choiceKind(app), "other_account");
+  assert.equal(app.run("getDailySummary().total"), 0);
+  studyWord(app, "only-B", { wrongAttempts: 8 });
+  await app.drive();
+  assert.equal(await serverWord(db, USER_B, "only-B"), null);
+  await signOut(app);
+
+  const restarted = await createDevice(db, {storage:app.storage});
+  await signIn(restarted, USER_A);
+  assert.equal(restarted.run("getDailySummary().total"), 77);
+  assert.equal(restarted.run('getWordState({id:"only-B"}).isNew'), true);
+  assert.equal(await serverWord(db, USER_A, "only-B"), null);
+  await signIn(restarted, USER_B);
+  assert.equal(restarted.run('getWordStatsById("only-B").wrongAttempts'), 8);
+  await restarted.drive(restarted.DOM.accountSyncUploadBtn.click());
+  assert.equal((await serverWord(db, USER_B, "only-B")).wrong_attempts, 8);
+  assert.equal(await serverWord(db, USER_A, "only-B"), null);
+  await restarted.drive(restarted.run("runFirstSyncDownload()"));
+  assert.equal(restarted.run("getDailySummary().difficultWords.length"), 0);
+  await signIn(restarted, USER_A);
+  assert.equal(restarted.run("getDailySummary().difficultWords[0].id"), "only-A");
+  await db.close();
+});
+
+test("local changes during download abort the replace before writing any backup", async () => {
+  const db = await createTestDatabase();
+  await createUser(db, USER_A);
+  await createLinkedDevice(db, USER_A);
+  const app = await createDevice(db);
+  await signIn(app, USER_A);
+  let release;
+  const waiting = new Promise(resolve => { release = resolve; });
+  let held = false;
+  app.client.gate = async info => {
+    if (info.kind === "select") {
+      held = true;
+      await waiting;
+    }
+  };
+  const request = app.run("runFirstSyncDownload()");
+  await app.drive(undefined, {until:() => held});
+  studyWord(app, "new-local");
+  app.run("saveStats({totalReviewed:55})");
+  release();
+  await app.drive(request);
+  assert.equal(statusKey(app), "account_sync_local_changed");
+  assert.equal(app.run("getStats().totalReviewed"), 55);
+  assert.equal(app.run('getWordState({id:"new-local"}).isNew'), false);
+  assert.equal(app.run("listSyncBackupKeys().length"), 0);
+  await db.close();
+});
+
+test("short server pages are followed until an empty page", async () => {
+  const app = createAppContext();
+  const offsets = [];
+  app.context.capped = {
+    from() { return this; }, select() { return this; }, eq() { return this; },
+    range(start, end) {
+      offsets.push(start);
+      return { data:[1,2,3,4,5].slice(start, Math.min(start + 2, end + 1)) };
+    },
+  };
+  const rows = await app.run('fetchAllSyncRows(capped,"table","id",{pageSize:3})');
+  assert.deepEqual(Array.from(rows), [1,2,3,4,5]);
+  assert.deepEqual(offsets, [0,2,4,5]);
+});
+
+test("concurrent initializations share work only for the same account", async () => {
+  const app = createAppContext();
+  const ids = [];
+  let release;
+  const waiting = new Promise(resolve => { release = resolve; });
+  app.context.getSupabaseClient = () => ({from() {}});
+  app.context.upsertAuthServerRecords = async (_, user) => {
+    ids.push(user.id);
+    if (user.id === "A") await waiting;
+  };
+  const attempts = app.run('Promise.all(["A","A","B"].map(id=>ensureAuthServerRecords({id})))');
+  release();
+  assert.deepEqual(Array.from(await attempts), [true,true,true]);
+  assert.deepEqual(ids, ["A","B"]);
 });

@@ -45,6 +45,7 @@ function updateTrainingSummaryPreview() {
   updateTrainingModeHint();
 
   if (!summaryEl) return;
+  summaryEl.dataset.tone = "default";
 
   const useMistakes =
     DOM.trainingSourceMistakes &&
@@ -66,6 +67,7 @@ function updateTrainingSummaryPreview() {
   }
 
   if (!hasAnySource) {
+    summaryEl.dataset.tone = "warning";
     summaryEl.style.color = "#D32F2F";
 
     summaryEl.textContent = trKey(

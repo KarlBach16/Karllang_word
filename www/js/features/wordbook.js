@@ -303,7 +303,7 @@ function handleSearch() {
 
   const rawMode = DOM.searchMode ? DOM.searchMode.value : "ui";
   const container = DOM.searchResults;
-  const query = DOM.searchInput.value.trim().toLowerCase();
+  const query = DOM.searchInput.value.normalize("NFC").trim().toLowerCase();
 
   container.innerHTML = "";
 
@@ -346,14 +346,12 @@ function handleSearch() {
           "";
       }
 
-      const targets = ((w.lemma || "") + " " + meaningText).toLowerCase();
+      const targets = ((w.lemma || "") + " " + meaningText).normalize("NFC").toLowerCase();
 
       return targets.includes(query);
     } else {
-      // study 모드: 학습 언어 표제어(lemma) 기준 검색
-      const text = (w.lemma || "").toLowerCase();
-      if (!text) return false;
-      return text.includes(query);
+      return [w.lemma, buildStudyForm(w)].some((value) =>
+        (value || "").normalize("NFC").toLowerCase().includes(query));
     }
   });
 
@@ -365,18 +363,27 @@ function handleSearch() {
     return;
   }
 
-  const allStats = getWordStatsAll();
-  results.forEach((word) => {
-    const stats = allStats[String(word.id)] || {
-      hardCount: 0,
-      bookmarked: false,
-      level: 0,
-    };
-    const item = createWordListItem(word, stats, "search");
-    container.appendChild(item);
-  });
-
-  updateTtsUiState();
+  let offset = 0;
+  const pageSize = 60;
+  const more = document.createElement("button");
+  more.type = "button";
+  more.className = "btn btn-secondary";
+  function showPage() {
+    const stats = getWordStatsAll();
+    const page = results.slice(offset, offset + pageSize);
+    more.remove();
+    for (const word of page) {
+      container.appendChild(createWordListItem(word, stats[String(word.id)] || {}, "search"));
+    }
+    offset += page.length;
+    if (offset < results.length) {
+      more.textContent = `${trKey("search_more", "Show more")} (${offset}/${results.length})`;
+      container.appendChild(more);
+    }
+    updateTtsUiState();
+  }
+  more.addEventListener("click", showPage);
+  showPage();
 }
 
 function clearSearchView() {

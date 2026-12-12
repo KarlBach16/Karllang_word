@@ -10,8 +10,22 @@ let AUTH_STATE = {
 let AUTH_CONTROLS_READY = false;
 let AUTH_LISTENER_READY = false;
 let AUTH_SERVER_BOOTSTRAPPED_USER_ID = null;
-let AUTH_SERVER_BOOTSTRAP_PROMISE = null;
+const AUTH_BOOTSTRAPS = new Map();
 let AUTH_DEEP_LINK_READY = false;
+let authOpening = false;
+let authBrowserOpen = false;
+
+function finishAuthAttempt() {
+  authOpening = false;
+  authBrowserOpen = false;
+  safeRemove(STORAGE_KEYS.AUTH_RETURN_VIEW);
+  renderAuthState();
+  if (typeof scheduleNativeChromeUpdate === "function") scheduleNativeChromeUpdate({ force: true });
+}
+
+function cancelOpenAuthBrowser() {
+  if (authBrowserOpen) finishAuthAttempt();
+}
 
 const AUTH_NATIVE_REDIRECT_URL = "com.karllang.app://auth/callback";
 const NativeBrowser = window.Capacitor
@@ -74,9 +88,13 @@ function bindAuthControls() {
   if (AUTH_CONTROLS_READY) return;
   AUTH_CONTROLS_READY = true;
   window.addEventListener("offline", renderAuthState);
+  window.addEventListener("focus", cancelOpenAuthBrowser);
+  window.addEventListener("pageshow", cancelOpenAuthBrowser);
+  NativeBrowser?.addListener?.("browserFinished", cancelOpenAuthBrowser);
+  NativeApp?.addListener?.("resume", cancelOpenAuthBrowser);
   window.addEventListener("online", () => {
     renderAuthState();
-    scheduleRemoteLocalDiffCheck("online", { immediate: true });
+    startSyncForAuthState("online");
   });
 
   if (DOM.accountGoogleLoginBtn) {
@@ -117,6 +135,7 @@ function setAuthState(nextState) {
     resetAutoSyncState();
     resetRemoteLocalDiffState();
     resetFirstSyncPanelState();
+    if (nextUserId) selectLearningProfile(nextUserId);
   }
 }
 
@@ -148,8 +167,12 @@ function startSyncForAuthState(reason) {
     return;
   }
   const user = AUTH_STATE.user;
-  ensureAuthServerRecords(user).then(() => {
+  ensureAuthServerRecords(user).then((ready) => {
     if (!isSyncContextCurrent(context)) return;
+    if (!ready) {
+      setAccountSyncStatus("account.sync_failed", "Sync failed. Try again.");
+      return;
+    }
     scheduleRemoteLocalDiffCheck(reason, { delayMs: 0 });
   });
 }
@@ -218,35 +241,28 @@ async function signInWithProvider(provider) {
     return;
   }
 
-  if (DOM.accountGoogleLoginBtn) {
-    DOM.accountGoogleLoginBtn.disabled = true;
-  }
-  if (DOM.accountAppleLoginBtn) {
-    DOM.accountAppleLoginBtn.disabled = true;
-  }
-
+  if (authOpening || AUTH_STATE.signedIn) return;
+  authOpening = true;
+  renderAuthState();
   saveAuthReturnView();
-  const redirectTo = getAuthRedirectUrl();
-  const { data, error } = await client.auth.signInWithOAuth({
-    provider,
-    options: {
-      redirectTo,
-      skipBrowserRedirect: isNativeAuthRuntime(),
-    },
-  });
-
-  if (error) {
-    console.warn(`[auth] ${provider} sign-in failed.`, error);
-    renderAuthState();
-    return;
-  }
-
-  if (isNativeAuthRuntime() && data?.url) {
-    if (NativeBrowser?.open) {
-      await NativeBrowser.open({ url: data.url });
-    } else {
-      window.location.href = data.url;
+  try {
+    const { data, error } = await client.auth.signInWithOAuth({
+      provider,
+      options: {
+        redirectTo: getAuthRedirectUrl(),
+        skipBrowserRedirect: isNativeAuthRuntime(),
+      },
+    });
+    if (error) throw error;
+    if (!data?.url) return finishAuthAttempt();
+    authBrowserOpen = true;
+    if (isNativeAuthRuntime()) {
+      if (NativeBrowser?.open) await NativeBrowser.open({ url: data.url });
+      else window.location.href = data.url;
     }
+  } catch (error) {
+    console.warn("[auth] sign-in failed.", error);
+    finishAuthAttempt();
   }
 }
 
@@ -280,6 +296,8 @@ function parseAuthCallbackParams(url) {
 async function handleAuthCallbackUrl(url) {
   if (!url || !url.startsWith(AUTH_NATIVE_REDIRECT_URL)) return;
 
+  authBrowserOpen = false;
+  if (!hasAuthReturnView()) saveAuthReturnView();
   if (NativeBrowser?.close) {
     NativeBrowser.close().catch((error) => {
       console.warn("[auth] native browser close failed.", error);
@@ -287,10 +305,10 @@ async function handleAuthCallbackUrl(url) {
   }
 
   const client = getSupabaseClient();
-  if (!client?.auth) return;
+  if (!client?.auth) return finishAuthAttempt();
 
   const params = parseAuthCallbackParams(url);
-  if (!params) return;
+  if (!params) return finishAuthAttempt();
 
   const error = params.get("error") || params.get("error_code");
   if (error) {
@@ -298,8 +316,7 @@ async function handleAuthCallbackUrl(url) {
       error,
       description: params.get("error_description"),
     });
-    renderAuthState();
-    return;
+    return finishAuthAttempt();
   }
 
   try {
@@ -325,12 +342,13 @@ async function handleAuthCallbackUrl(url) {
       }
     }
     await refreshAuthState();
-    if (typeof enterKarlLangAppFromAuthReturn === "function") {
+    if (AUTH_STATE.signedIn && typeof enterKarlLangAppFromAuthReturn === "function") {
       enterKarlLangAppFromAuthReturn();
     }
   } catch (callbackError) {
     console.warn("[auth] native OAuth callback failed.", callbackError);
-    renderAuthState();
+  } finally {
+    finishAuthAttempt();
   }
 }
 
@@ -402,24 +420,20 @@ async function ensureAuthServerRecords(user) {
   if (AUTH_SERVER_BOOTSTRAPPED_USER_ID === user.id) {
     return true;
   }
-  if (AUTH_SERVER_BOOTSTRAP_PROMISE) {
-    return AUTH_SERVER_BOOTSTRAP_PROMISE;
-  }
+  if (AUTH_BOOTSTRAPS.has(user.id)) return AUTH_BOOTSTRAPS.get(user.id);
 
-  AUTH_SERVER_BOOTSTRAP_PROMISE = upsertAuthServerRecords(client, user)
+  const pending = upsertAuthServerRecords(client, user)
     .then(() => {
       AUTH_SERVER_BOOTSTRAPPED_USER_ID = user.id;
-      AUTH_SERVER_BOOTSTRAP_PROMISE = null;
-      console.info("[auth] server account records ready.");
       return true;
     })
     .catch((error) => {
-      AUTH_SERVER_BOOTSTRAP_PROMISE = null;
       console.warn("[auth] server account record upsert failed.", error);
       return false;
-    });
-
-  return AUTH_SERVER_BOOTSTRAP_PROMISE;
+    })
+    .finally(() => AUTH_BOOTSTRAPS.delete(user.id));
+  AUTH_BOOTSTRAPS.set(user.id, pending);
+  return pending;
 }
 
 async function upsertAuthServerRecords(client, user) {
@@ -460,6 +474,8 @@ function getAuthState() {
 }
 
 function renderAuthState() {
+  if (DOM.startAppleLoginBtn) DOM.startAppleLoginBtn.disabled = authOpening;
+  if (DOM.startGoogleLoginBtn) DOM.startGoogleLoginBtn.disabled = authOpening;
   if (!DOM.accountStatusText || !DOM.accountStatusDetail) return;
 
   if (AUTH_STATE.signedIn) {
@@ -477,7 +493,7 @@ function renderAuthState() {
 
   if (DOM.accountGoogleLoginBtn) {
     DOM.accountGoogleLoginBtn.hidden = AUTH_STATE.signedIn;
-    DOM.accountGoogleLoginBtn.disabled = AUTH_STATE.signedIn;
+    DOM.accountGoogleLoginBtn.disabled = AUTH_STATE.signedIn || authOpening;
     DOM.accountGoogleLoginBtn.textContent = trKey(
       "account.sign_in_google",
       "Sign in with Google",
@@ -486,7 +502,7 @@ function renderAuthState() {
 
   if (DOM.accountAppleLoginBtn) {
     DOM.accountAppleLoginBtn.hidden = AUTH_STATE.signedIn;
-    DOM.accountAppleLoginBtn.disabled = AUTH_STATE.signedIn;
+    DOM.accountAppleLoginBtn.disabled = AUTH_STATE.signedIn || authOpening;
     DOM.accountAppleLoginBtn.textContent = trKey(
       "account.sign_in_apple",
       "Sign in with Apple",

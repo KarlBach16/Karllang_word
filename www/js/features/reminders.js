@@ -139,7 +139,10 @@ async function openNativeAppSettings() {
   }
 }
 
+let reminderRequestId = 0;
+
 async function scheduleStudyReminderNotification({ requestPermission = true } = {}) {
+  const requestId = ++reminderRequestId;
   if (!isStudyReminderSupported()) return false;
 
   try {
@@ -150,11 +153,13 @@ async function scheduleStudyReminderNotification({ requestPermission = true } = 
         permission = await NativeLocalNotifications.checkPermissions();
       }
     }
+    if (requestId !== reminderRequestId) return null;
     if (permission.display !== "granted") return false;
 
     const text = getStudyReminderNotificationText();
     const reminderTime = getStudyReminderTimeParts();
     await cancelStudyReminderNotification();
+    if (requestId !== reminderRequestId) return null;
     await NativeLocalNotifications.schedule({
       notifications: [
         {
@@ -171,9 +176,9 @@ async function scheduleStudyReminderNotification({ requestPermission = true } = 
         },
       ],
     });
-    return true;
+    return requestId === reminderRequestId ? true : null;
   } catch {
-    return false;
+    return requestId === reminderRequestId ? false : null;
   }
 }
 
@@ -197,6 +202,7 @@ async function setStudyReminderEnabled(enabled) {
   }
 
   if (!enabled) {
+    reminderRequestId++;
     SETTINGS.studyReminderEnabled = false;
     saveSettings();
     updateStudyReminderToggle();
@@ -207,6 +213,7 @@ async function setStudyReminderEnabled(enabled) {
   const scheduled = await scheduleStudyReminderNotification({
     requestPermission: true,
   });
+  if (scheduled === null) return;
   SETTINGS.studyReminderEnabled = scheduled;
   saveSettings();
   updateStudyReminderToggle();
@@ -236,6 +243,10 @@ async function setStudyReminderEnabled(enabled) {
 }
 
 function ensureStudyReminderSchedule() {
-  if (!SETTINGS.studyReminderEnabled || !isStudyReminderSupported()) return;
-  scheduleStudyReminderNotification({ requestPermission: false });
+  if (!isStudyReminderSupported()) return;
+  if (!SETTINGS.studyReminderEnabled) {
+    reminderRequestId++;
+    return cancelStudyReminderNotification();
+  }
+  return scheduleStudyReminderNotification({ requestPermission: false });
 }

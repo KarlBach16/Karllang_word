@@ -1,7 +1,8 @@
 // Overall stats, attendance, streak, and daily session summary helpers.
 
 function nowDay() {
-  return Math.floor(Date.now() / (1000 * 60 * 60 * 24));
+  const date = new Date();
+  return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000;
 }
 
 function getLocalDateKey(date = new Date()) {
@@ -53,13 +54,12 @@ function saveAttendanceDates(dates) {
   }
 }
 
-function recordAttendanceForStudyStart() {
+function recordStudyAttendance() {
   const today = getLocalDateKey();
   const dates = getAttendanceDates();
   if (dates.includes(today)) return;
   dates.push(today);
   saveAttendanceDates(dates);
-  renderAttendance();
 }
 
 function getLearningStreakDays(summary = getDailySummary()) {
@@ -301,26 +301,29 @@ function addDailyDifficultWords(summary, words) {
   summary.difficultWords = current.slice(0, 12);
 }
 
-function addCurrentSessionToDailySummary() {
+function recordDailyRating(item, rating) {
   const summary = getDailySummary();
-  if (APP_STATE.sessionSummarySaved) {
-    return summary;
+  summary.total++;
+  summary[item.isNew ? "newCount" : "reviewCount"]++;
+  summary[rating]++;
+  const typing = APP_STATE.sessionMode === "typing";
+  if (typing) summary[item._sessionAnswerCorrect ? "correct" : "wrong"]++;
+  if (rating === "hard" || (typing && !item._sessionAnswerCorrect)) {
+    addDailyDifficultWords(summary, [item.word]);
   }
-
-  summary.total += APP_STATE.completed || 0;
-  summary.newCount += APP_STATE.newCount || 0;
-  summary.reviewCount += APP_STATE.reviewCount || 0;
-  summary.correct += APP_STATE.sessionCorrectCount || 0;
-  summary.wrong += APP_STATE.sessionWrongCount || 0;
-  summary.hard += APP_STATE.sessionHardCount || 0;
-  summary.normal += APP_STATE.sessionNormalCount || 0;
-  summary.easy += APP_STATE.sessionEasyCount || 0;
-  addDailyModeCount(summary, APP_STATE.sessionMode, APP_STATE.completed || 0);
-  addDailyDifficultWords(summary, APP_STATE.sessionWrongWords || []);
-
+  addDailyModeCount(summary, APP_STATE.sessionMode, 1);
   saveDailySummary(summary);
-  APP_STATE.sessionSummarySaved = true;
-  return summary;
+  recordStudyAttendance();
+}
+
+function showStudySaveError() {
+  const message = trKey("study_save_error", "Could not save. Free some space and retry.");
+  if (hasPendingSyncRecovery()) {
+    if (typeof showSyncRecoveryScreen === "function") showSyncRecoveryScreen();
+    return;
+  }
+  if (DOM.feedback) DOM.feedback.textContent = message;
+  if (typeof showSystemToast === "function") showSystemToast(message, 3500);
 }
 
 function addTrainingSessionToDailySummary({ mode, total, correct, wrong, words }) {
@@ -332,6 +335,13 @@ function addTrainingSessionToDailySummary({ mode, total, correct, wrong, words }
   summary.wrong += Number(wrong) || 0;
   addDailyModeCount(summary, mode, count);
   addDailyDifficultWords(summary, words || []);
-  saveDailySummary(summary);
+  if (count && !commitStudyWrites(() => {
+    saveDailySummary(summary);
+    recordStudyAttendance();
+  })) {
+    showStudySaveError();
+    return null;
+  }
+  renderAttendance();
   return summary;
 }

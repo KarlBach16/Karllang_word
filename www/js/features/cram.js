@@ -107,6 +107,7 @@ function showCramQuestion() {
   }
 
   setPhase("QUESTION");
+  if (DOM.mainBtn) DOM.mainBtn.disabled = false;
 
   // 메인 카드 / 요약 영역 초기화
   if (DOM.mainCard) {
@@ -279,7 +280,7 @@ function completeCramTrainingSession() {
   const cramWrong = (APP_STATE.sessionWrongWords || []).length;
   const cramCorrect = Math.max(0, cramTotal - cramWrong);
 
-  addTrainingSessionToDailySummary({
+  const saved = addTrainingSessionToDailySummary({
     mode: "cram",
     total: cramTotal,
     correct: cramCorrect,
@@ -306,6 +307,12 @@ function completeCramTrainingSession() {
   showView("training");
 
   if (DOM.trainingSummary) {
+    if (!saved) {
+      DOM.trainingSummary.dataset.tone = "warning";
+      DOM.trainingSummary.style.color = "#e11d48";
+      DOM.trainingSummary.textContent = trKey("study_save_error", "Could not save.");
+      return;
+    }
     DOM.trainingSummary.dataset.tone = "success";
     DOM.trainingSummary.style.color = "#16a34a";
     DOM.trainingSummary.textContent = trKey(

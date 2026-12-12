@@ -53,10 +53,10 @@ class NativeSettingsView extends ScrollView {
         LinearLayout accountCard = addCard(string(account, "title", "Account"));
         addInfoRow(accountCard, string(account, "status", "Guest mode"), string(account, "detail", ""));
         if (bool(account, "signedIn")) {
-            addActionButton(accountCard, string(account, "signOutLabel", "Sign out"), "sign_out", true, false);
+            addActionButton(accountCard, string(account, "signOutLabel", "Sign out"), "sign_out", true, bool(account, "signOutDisabled"));
         } else {
-            addActionButton(accountCard, string(account, "appleLabel", "Sign in with Apple"), "sign_in_apple", false, false);
-            addActionButton(accountCard, string(account, "googleLabel", "Sign in with Google"), "sign_in_google", false, false);
+            addActionButton(accountCard, string(account, "appleLabel", "Sign in with Apple"), "sign_in_apple", false, bool(account, "appleDisabled"));
+            addActionButton(accountCard, string(account, "googleLabel", "Sign in with Google"), "sign_in_google", false, bool(account, "googleDisabled"));
         }
 
         if (bool(sync, "visible")) {

@@ -1,6 +1,18 @@
 // Study ready-state and start-screen reset helpers.
 
 function updateStudyStartSummary() {
+  if (APP_STATE.phase === "READY") {
+    if (DOM.feedback) DOM.feedback.textContent = "";
+    if (DOM.questionDisplay) {
+      DOM.questionDisplay.textContent = hasTodaysStudySet()
+        ? trKey("study_repeat_set", "Practice today's set again")
+        : trKey("study_due_first", "Due reviews first, then new words");
+    }
+    if (DOM.mainBtn) DOM.mainBtn.disabled = needsDifferentTypingLanguage();
+    if (DOM.feedback && needsDifferentTypingLanguage()) {
+      DOM.feedback.textContent = trKey("study_same_language", "Choose a different app language in Settings for typing.");
+    }
+  }
   if (!DOM.studySummaryText) return;
   DOM.studySummaryText.textContent = "";
   DOM.studySummaryText.style.display = "none";
@@ -13,7 +25,6 @@ function resetSessionReport() {
   APP_STATE.sessionHardCount = 0;
   APP_STATE.sessionNormalCount = 0;
   APP_STATE.sessionEasyCount = 0;
-  APP_STATE.sessionSummarySaved = false;
   APP_STATE.sessionWrongWords = [];
 }
 
@@ -43,6 +54,8 @@ function clearStudyCardForReady() {
 }
 
 function showReadyState() {
+  cancelQuestionTransition();
+  if (TRAINING_MODE_ACTIVE) resetTrainingState();
   setPhase("READY");
   restoreWrongPracticeMode();
   APP_STATE.currentCard = null;

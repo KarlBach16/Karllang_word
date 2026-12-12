@@ -24,7 +24,7 @@ function saveStudyWordSet(ids, meta = {}) {
     STORAGE_KEYS.STUDY_WORD_SET,
     JSON.stringify({
       ids: (ids || []).map((id) => String(id)).filter(Boolean),
-      day: meta.day || nowDay(),
+      day: meta.day || getLocalDateKey(),
       filterKey: meta.filterKey || null,
     }),
   );
@@ -33,9 +33,5 @@ function saveStudyWordSet(ids, meta = {}) {
 function clearStudyWordSetCache() {
   LAST_STUDY_WORD_IDS = [];
   LAST_STUDY_META = { day: null, filterKey: null };
-  try {
-    window.localStorage.removeItem(STORAGE_KEYS.STUDY_WORD_SET);
-  } catch {
-    // ignore
-  }
+  safeRemove(STORAGE_KEYS.STUDY_WORD_SET);
 }

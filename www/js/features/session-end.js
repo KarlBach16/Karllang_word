@@ -32,7 +32,7 @@ function showEndStats() {
   DOM.endStatsArea.style.display = "block";
 
   const pack = t() || {};
-  const dailySummary = addCurrentSessionToDailySummary();
+  const dailySummary = getDailySummary();
   DOM.endTitle.innerHTML =
     '<span class="end-title-check">✓</span> ' +
     '<span class="end-title-text"></span>';
@@ -64,7 +64,8 @@ function showEndStats() {
     const valueEl = el.querySelector(".end-line-value");
     if (labelEl) labelEl.textContent = label;
     if (valueEl) {
-      valueEl.textContent = String(value) + countUnit;
+      const unit = CURRENT_LANG === "ko" && el === DOM.endTotal ? "회" : countUnit;
+      valueEl.textContent = String(value) + unit;
       if (valueClass) valueEl.classList.add(valueClass);
     }
   };
