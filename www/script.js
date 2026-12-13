@@ -2,7 +2,7 @@
 
 const STORAGE_KEYS = {
   SETTINGS: "karllang_settings_v3",
-  COURSE_DE_A1: "karllang_course_de_a1_v1",
+  COURSE_LEVEL: "karllang_guided_level_v1_",
   STUDY_PATH: "karllang_study_path_v1",
   SRS_PREFIX: "karllang_word_", // 여기는 그대로 두고
   STATS: "karllang_stats_v4", // ✅ 언어별 통계용 새 버전

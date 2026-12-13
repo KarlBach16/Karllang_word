@@ -153,7 +153,34 @@ extension KarlNativeDesign {
             content.isLayoutMarginsRelativeArrangement = true
             let inset = Layout.cardInset
             content.directionalLayoutMargins = NSDirectionalEdgeInsets(top: inset, leading: inset, bottom: inset, trailing: inset)
-            if let caption = card["caption"] as? String {
+            if let action, let picker = card["levelPicker"] as? [String: Any],
+               let options = picker["options"] as? [[String: Any]],
+               let selected = picker["value"] as? String {
+                var configuration = UIButton.Configuration.plain()
+                configuration.contentInsets = .zero
+                configuration.baseForegroundColor = Color.blue
+                configuration.image = UIImage(systemName: "chevron.down")
+                configuration.imagePlacement = .trailing
+                configuration.imagePadding = 6
+                configuration.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 12, weight: .semibold)
+                let button = UIButton(configuration: configuration)
+                let items = options.compactMap { option -> UIAction? in
+                    guard let value = option["value"] as? String, let name = option["label"] as? String else { return nil }
+                    if value == selected { button.setTitle(name, for: .normal) }
+                    let disabled = option["disabled"] as? Bool ?? false
+                    return UIAction(title: name, attributes: disabled ? .disabled : [],
+                                    state: value == selected ? .on : .off) { _ in action("course_level", value) }
+                }
+                button.menu = UIMenu(title: picker["title"] as? String ?? "", children: items)
+                button.showsMenuAsPrimaryAction = true
+                button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+                let row = UIStackView(arrangedSubviews: [button, UIView()])
+                row.alignment = .center
+                if let caption = card["caption"] as? String {
+                    row.addArrangedSubview(label(caption, size: 15, weight: .semibold, color: .secondaryLabel))
+                }
+                content.addArrangedSubview(row)
+            } else if let caption = card["caption"] as? String {
                 content.addArrangedSubview(label(caption, size: 15, weight: .semibold, color: Color.blue))
             }
             content.addArrangedSubview(label(card["title"] as? String ?? "", size: 20, weight: .bold, color: .label))

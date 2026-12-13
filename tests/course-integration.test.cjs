@@ -6,7 +6,8 @@ const { createAppContext, ROOT } = require("./helpers/app-context.cjs");
 
 function courseApp() {
   const app = createAppContext();
-  for (const script of ["data/de/words_de_a1", "js/study/word-text", "js/study/answer-flow",
+  for (const script of ["data/de/words_de_a1", "data/de/words_de_a2", "data/fr/words_fr_a1",
+    "js/app/i18n", "js/app/ui-labels", "js/features/cefr-progress", "js/study/word-source", "js/study/word-text", "js/study/answer-flow",
     "js/course/de-a1", "js/course/engine", "js/course/session", "js/course/panels"]) {
     app.run(fs.readFileSync(path.join(ROOT, "www", script + ".js"), "utf8"));
   }
@@ -104,9 +105,9 @@ test("free study settings and an already reviewed word survive a same-day course
 
 test("course and regular progress roll back together and retry only once", () => {
   const {run,storage} = courseApp();
-  for (const key of ["COURSE_DE_A1","WORD_STATS","STATS","DAILY_SUMMARY","ATTENDANCE"]) {
+  for (const key of ["run.key","STORAGE_KEYS.WORD_STATS","STORAGE_KEYS.STATS","STORAGE_KEYS.DAILY_SUMMARY","STORAGE_KEYS.ATTENDANCE"]) {
     const before = storage.snapshot();
-    const target = run("STORAGE_KEYS." + key);
+    const target = run(key);
     storage.failWrite = k => k === target;
     assert.equal(run("submit(true)"),false);
     assert.deepEqual(storage.snapshot(),before);
@@ -125,8 +126,74 @@ test("profile changes, stale tabs and damaged records do not overwrite a course"
   run('run=readCourseRun(); profileIndex={primary:"a",active:"b"}');
   assert.equal(run("submit(true)"),false);
   assert.equal(run("readCourseRun().history.length"),0);
-  run('safeSet(STORAGE_KEYS.COURSE_DE_A1, "[{}]")');
+  run('safeSet(run.key, "[{}]")');
   assert.throws(()=>run("readCourseRun()"));
-  assert.equal(run("safeGet(STORAGE_KEYS.COURSE_DE_A1)"),"[{}]");
+  assert.equal(run("safeGet(run.key)"),"[{}]");
   assert.equal(run('profileIndex.active="a"; readCourseRun().history.length'),1);
+});
+
+function registerTestCourses(run) {
+  run(`
+    function fixture(word) {
+      const wordId = word.id;
+      return { studyLang: word.lang, level: word.cefr, uiLang: "ko", reviewDays: [],
+        units: [{ id: "unit", lessons: [{ id: "lesson", title: "연습", reuseIds: [],
+          items: [{ wordId, example: word.lemma }], check: { wordId } }] }] };
+    }
+    COURSE_CATALOG.push(fixture(WORDS_DE_A2[0]), fixture(WORDS_FR_A1[0]));
+    function pick(level) {
+      APP_STATE.coursePanels = coursePanels(readCourseRun(), false, false, false);
+      courseAction("course_level", level);
+    }
+    function homeCards() { return coursePanels(readCourseRun(), true, false, false).cards; }
+  `);
+}
+
+test("unpublished course levels cannot be selected or change free study", () => {
+  const {run, storage} = courseApp();
+  const before = storage.snapshot();
+  const card = run("APP_STATE.coursePanels = coursePanels(run,false,false,false); APP_STATE.coursePanels.cards[0]");
+  assert.equal(card.levelPicker.value, "A1");
+  assert.deepEqual(Array.from(card.levelPicker.options, o => o.disabled), [false, true, true, true]);
+  assert.equal(run("run.key"), "karllang_course_de_a1_v1");
+  run('courseAction("course_level","A2"); courseAction("course_level","unexpected")');
+  assert.deepEqual(storage.snapshot(), before);
+  assert.equal(run('coursePanels(run,false,false,true).cards.length'), 0);
+});
+
+test("home and study follow the selected course without mixing levels, languages or profiles", () => {
+  const {run} = courseApp();
+  registerTestCourses(run);
+  run('submit(false); pick("A2")');
+  assert.equal(run("submit(true)"), false); // Old A1 tab.
+  assert.equal(run("SETTINGS.newWordCefr"), "A1");
+  assert.equal(run("run = readCourseRun(); run.history.length"), 0);
+  assert.equal(run("submit(true)"), true);
+  assert.equal(run("homeCards()[0].caption"), "독일어 A2 과정 · 1 / 1개");
+  assert.deepEqual(Array.from(run("homeCards()[1].rows"), row => [...row]), [["A1","1 / 100개"],["A2","1 / 1개"]]);
+  assert.equal(run('SETTINGS.studyLang = "fr"; homeCards()[0].caption'), "프랑스어 A1 과정 · 0 / 1개");
+  assert.equal(run('run = readCourseRun(); submit(true)'), true);
+  assert.equal(run('SETTINGS.studyLang = "de"; selectedCourse().level'), "A2");
+  assert.equal(run('profileIndex = {primary:"a",active:"b"}; selectedCourse().level'), "A1");
+  assert.equal(run('readCourseRun().history.length'), 0);
+  assert.equal(run('profileIndex.active="a"; selectedCourse().level'), "A2");
+  run('pick("A1"); run = readCourseRun()');
+  assert.equal(run("courseStep(run.course,run.session).kind"), "copy");
+  assert.equal(run("homeCards()[0].caption"), "독일어 A1 과정 · 1 / 100개");
+});
+
+test("a failed write in a second course rolls back without touching the first course", () => {
+  const {run,storage} = courseApp();
+  registerTestCourses(run);
+  run('submit(true); pick("A2"); run = readCourseRun()');
+  const before = storage.snapshot();
+  const stats = run("STORAGE_KEYS.STATS");
+  storage.failWrite = k => k === stats;
+  assert.equal(run("submit(true)"), false);
+  assert.deepEqual(storage.snapshot(), before);
+  assert.equal(run("hasPendingSyncRecovery()"), false);
+  storage.failWrite = null;
+  run('safeSet(run.key, "[{}]"); safeSet(STORAGE_KEYS.COURSE_LEVEL + "de", "A1")');
+  assert.equal(run("homeCards()[1].rows[1][1]"), "기록 확인 필요");
+  assert.equal(run("homeCards()[0].caption"), "독일어 A1 과정 · 1 / 100개");
 });

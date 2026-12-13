@@ -143,7 +143,7 @@ function dispatchNativeStudyAction(detail = {}) {
     select.dispatchEvent(new Event("change", { bubbles: true }));
   };
 
-  if (action?.startsWith("course_")) return courseAction(action);
+  if (action?.startsWith("course_")) return courseAction(action, value);
   if (APP_STATE.courseRun || (APP_STATE.currentView === "study" && APP_STATE.coursePanels?.cards.length)) return;
   if (action === "study_mode") change(DOM.modeSelect);
   else if (action === "study_goal") change(DOM.goalSelectTyping);

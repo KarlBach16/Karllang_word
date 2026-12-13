@@ -1,17 +1,42 @@
 // Course order and independent recall are local to a profile. The first
 // attempt also updates the app's normal SRS, attendance and syncable stats.
-let germanA1Course;
+// Register reviewed curricula here. A vocabulary list alone is not a course.
+const COURSE_CATALOG = [DE_A1_PILOT];
+const COURSE_LEVELS = ["A1", "A2", "B1", "B2"];
+const compiledCourses = new Map();
 
-function courseAvailable() {
-  return getCurrentStudyLang() === DE_A1_PILOT.studyLang && SETTINGS.uiLang === DE_A1_PILOT.uiLang;
+function availableCourses() {
+  const lang = getCurrentStudyLang();
+  return COURSE_CATALOG.filter(c => c.studyLang === lang && c.uiLang === SETTINGS.uiLang)
+    .sort((a, b) => COURSE_LEVELS.indexOf(a.level) - COURSE_LEVELS.indexOf(b.level));
 }
 
-function readCourseRun() {
-  if (!courseAvailable()) return null;
-  const course = germanA1Course ||= compileCourse(DE_A1_PILOT, WORDS_DE_A1, buildStudyForm);
+function selectedCourse() {
+  const courses = availableCourses();
+  const saved = safeGet(STORAGE_KEYS.COURSE_LEVEL + getCurrentStudyLang());
+  return courses.find(c => c.level === saved) || courses[0];
+}
+
+function courseAvailable() {
+  return availableCourses().length > 0;
+}
+
+function courseHistoryKey(definition) {
+  // Retain the original German A1 key. The profile prefix is applied by safeGet/safeSet.
+  return `karllang_course_${definition.studyLang}_${definition.level.toLowerCase()}_v1`;
+}
+
+function readCourseRun(definition = selectedCourse()) {
+  if (!definition || !availableCourses().includes(definition)) return null;
+  if (!compiledCourses.has(definition)) {
+    const words = getAllWords().filter(w => w.cefr === definition.level);
+    compiledCourses.set(definition, compileCourse(definition, words, buildStudyForm));
+  }
+  const course = compiledCourses.get(definition);
+  const key = courseHistoryKey(definition);
   const today = nowDay();
   const profile = profilePrefix();
-  const raw = safeGet(STORAGE_KEYS.COURSE_DE_A1);
+  const raw = safeGet(key);
   const history = raw === null ? [] : JSON.parse(raw);
   if (!Array.isArray(history)) throw Error("Invalid course history");
   for (const [i, day] of history.entries()) {
@@ -25,12 +50,12 @@ function readCourseRun() {
       throw Error("Invalid course session");
     }
   }
-  return { course, profile, today, raw, history, session: planCourseDay(course, history, today) };
+  return { definition, course, key, profile, today, raw, history, session: planCourseDay(course, history, today) };
 }
 
 function courseRunCurrent(run) {
-  return courseAvailable() && run.profile === profilePrefix() && run.today === nowDay() &&
-    run.raw === safeGet(STORAGE_KEYS.COURSE_DE_A1);
+  return run.profile === profilePrefix() && run.today === nowDay() &&
+    run.definition === selectedCourse() && run.raw === safeGet(run.key);
 }
 
 function saveCourseStep(run, step, next) {
@@ -43,13 +68,13 @@ function saveCourseStep(run, step, next) {
     const correct = next.attempts[step.id].correct;
     const item = { word, isNew: getWordState(word).isNew, _sessionAnswerCorrect: correct };
     saved = commitStudyWrites(() => {
-      safeSet(STORAGE_KEYS.COURSE_DE_A1, raw);
+      safeSet(run.key, raw);
       incrementTotalViews(word.id);
       persistStudyRating(item, correct ? "normal" : "hard");
     });
   } else {
     // Copy, retries, Cram and the sentence check never score a second time.
-    saved = safeSet(STORAGE_KEYS.COURSE_DE_A1, raw);
+    saved = safeSet(run.key, raw);
   }
   if (saved) Object.assign(run, { history, raw, session: next });
   return saved;

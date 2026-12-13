@@ -14,6 +14,7 @@ import android.view.View;
 import android.widget.TextView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.PopupMenu;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -128,7 +129,12 @@ final class KarlNativeDesign {
             int inset = dp(context, CARD_INSET);
             card.setPadding(inset, inset, inset, inset);
             card.setBackground(rounded(context, CARD_BACKGROUND, CARD_RADIUS));
-            if (data.has("caption")) addCourseLine(card, text(context, data.optString("caption"), 15, BLUE));
+            JSONObject picker = data.optJSONObject("levelPicker");
+            if (listener != null && picker != null) {
+                addCourseLine(card, courseLevelRow(context, picker, data.optString("caption"), listener));
+            } else if (data.has("caption")) {
+                addCourseLine(card, text(context, data.optString("caption"), 15, BLUE));
+            }
             TextView title = text(context, data.optString("title"), 20, LABEL);
             title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
             addCourseLine(card, title);
@@ -163,6 +169,41 @@ final class KarlNativeDesign {
             addCourseBlock(parent, card);
         }
         return true;
+    }
+
+    private static View courseLevelRow(Context context, JSONObject picker, String caption,
+                                       NativeStudyView.ActionListener listener) {
+        LinearLayout row = new LinearLayout(context);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        TextView button = text(context, "", 16, BLUE);
+        button.setMinHeight(dp(context, 48));
+        button.setGravity(Gravity.CENTER_VERTICAL);
+        button.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        JSONArray options = picker.optJSONArray("options");
+        PopupMenu menu = new PopupMenu(context, button);
+        for (int i = 0; options != null && i < options.length(); i++) {
+            JSONObject option = options.optJSONObject(i);
+            if (option == null) continue;
+            String label = option.optString("label");
+            String value = option.optString("value");
+            boolean selected = value.equals(picker.optString("value"));
+            if (selected) {
+                button.setText(label + "  ▾");
+                button.setContentDescription(picker.optString("title") + ", " + label);
+            }
+            menu.getMenu().add(label).setEnabled(!option.optBoolean("disabled"))
+                .setCheckable(true).setChecked(selected).setOnMenuItemClickListener(item -> {
+                    listener.onAction("course_level", value);
+                    return true;
+                });
+        }
+        menu.getMenu().setGroupCheckable(0, true, true);
+        button.setOnClickListener(view -> menu.show());
+        row.addView(button);
+        TextView day = text(context, caption, 15, SECONDARY_LABEL);
+        day.setGravity(Gravity.END);
+        row.addView(day, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        return row;
     }
 
     private static void addCourseBlock(LinearLayout parent, View child) {

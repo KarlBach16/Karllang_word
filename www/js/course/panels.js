@@ -1,5 +1,36 @@
 // All platforms render the same labels, counts and actions. No answer keys
 // leave the study engine until a word has been attempted.
+function courseLanguageLabel() {
+  const lang = getCurrentStudyLang();
+  return t()["study_lang_" + lang] || getUiLangLabel(lang, SETTINGS.uiLang);
+}
+
+function courseLevelPicker() {
+  const courses = availableCourses();
+  const language = courseLanguageLabel();
+  return {
+    title: "과정 레벨",
+    value: selectedCourse().level,
+    options: COURSE_LEVELS.map(value => {
+      const disabled = !courses.some(c => c.level === value);
+      const label = language + " " + getCefrDisplayLabel(value) + (disabled ? " · 준비 중" : "");
+      return { value, label, disabled };
+    }),
+  };
+}
+
+function courseProgressRows(run) {
+  return availableCourses().map(definition => {
+    const label = getCefrDisplayLabel(definition.level);
+    try {
+      const other = definition === run.definition ? run : readCourseRun(definition);
+      return [label, `${courseMemory(other.history).size} / ${other.course.cards.size}개`];
+    } catch {
+      return [label, "기록 확인 필요"];
+    }
+  });
+}
+
 function coursePanels(run, home, finished, free) {
   const panels = { tabs: [], selected: free ? 1 : 0, cards: [] };
   if (!home && !finished) panels.tabs = ["과정 학습", "자유 학습"];
@@ -8,6 +39,7 @@ function coursePanels(run, home, finished, free) {
   const stats = courseStats(course, history, today);
   const total = course.cards.size;
   const seen = total - stats.unseen;
+  const name = courseLanguageLabel() + " " + getCefrDisplayLabel(run.definition.level);
   if (home) {
     const week = history.filter(d => d.day > today - 7).flatMap(d => Object.values(d.attempts));
     const rows = [
@@ -17,10 +49,13 @@ function coursePanels(run, home, finished, free) {
     ];
     if (stats.change !== null) rows.push(["7일 전 대비 기억 정착", `${stats.change > 0 ? "+" : ""}${stats.change}개`]);
     panels.cards.push({
-      title: "나의 어휘 성장", caption: `독일어 A1 과정 · ${seen} / ${total}개`,
+      title: "나의 어휘 성장", caption: `${name} 과정 · ${seen} / ${total}개`,
       detail: "서로 다른 날 두 번 연속 첫 시도에 맞히면 기억 정착으로 표시해요.",
       progress: seen / total, rows,
     });
+    if (availableCourses().length > 1) {
+      panels.cards.push({ title: `${courseLanguageLabel()} 레벨별 과정 진도`, rows: courseProgressRows(run) });
+    }
     return panels;
   }
 
@@ -35,7 +70,7 @@ function coursePanels(run, home, finished, free) {
     const next = planCourseDay(course, history, today + 1);
     const tomorrow = course.lessons.find(l => l.id === next?.lessonId);
     panels.cards.push({
-      title: "오늘의 과정 완료",
+      title: "오늘의 과정 완료", caption: name,
       detail: lesson ? lesson.model.de + "\n" + lesson.model.ko : "오늘의 복습을 마쳤어요.",
       rows: [["첫 시도 정답", `${correct} / ${count}개`], ["기억 정착", `${stats.retained} / ${total}개`]],
     });
@@ -54,7 +89,7 @@ function coursePanels(run, home, finished, free) {
   const memory = courseMemory(history);
   const due = Math.min(...Array.from(memory.values(), state => state.due));
   panels.cards.push({
-    caption: `독일어 A1 · ${session ? day + "일차" : "첫 100단어"}`,
+    levelPicker: courseLevelPicker(), caption: session ? day + "일차" : `총 ${total}개`,
     title: !session ? "오늘 분량을 마쳤어요" : session.finished ? "오늘의 과정 완료" : lesson?.title || "기억을 확인하는 날",
     detail: !session ? `다음 복습은 ${due-today}일 뒤예요.` : session.finished
       ? `첫 시도에서 ${count}개 중 ${correct}개를 맞혔어요.`
@@ -89,8 +124,9 @@ function renderCoursePanels() {
       panels = coursePanels(APP_STATE.courseRun || readCourseRun(), home, finished, free);
     } catch (error) {
       console.warn("[course] Cannot load local progress", error);
-      if (!free && !home) panels = { tabs: ["과정 학습","자유 학습"], selected: 0,
-        cards: [{ title: "과정 기록을 열 수 없어요", detail: "기기 날짜와 저장 공간을 확인해 주세요. 자유 학습은 계속할 수 있어요." }] };
+      if (!home) panels = { tabs: ["과정 학습","자유 학습"], selected: free ? 1 : 0,
+        cards: free ? [] : [{ levelPicker: courseLevelPicker(), title: "과정 기록을 열 수 없어요",
+          detail: "기기 날짜와 저장 공간을 확인해 주세요. 자유 학습은 계속할 수 있어요." }] };
     }
   }
   APP_STATE.coursePanels = panels;
@@ -120,7 +156,20 @@ function renderCoursePanels() {
     }
     for (const card of panels.cards) {
       const section = add(target, "section", "", "course-panel");
-      if (card.caption) add(section, "small", card.caption);
+      if (card.levelPicker) {
+        const picker = card.levelPicker;
+        const row = add(section, "div", "", "course-level");
+        const select = add(row, "select", "");
+        select.setAttribute("aria-label", picker.title);
+        for (const item of picker.options) {
+          const option = add(select, "option", item.label);
+          option.value = item.value;
+          option.disabled = item.disabled;
+        }
+        select.value = picker.value;
+        select.onchange = () => courseAction("course_level", select.value);
+        if (card.caption) add(row, "small", card.caption);
+      } else if (card.caption) add(section, "small", card.caption);
       add(section, "h2", card.title);
       if (card.detail) add(section, "p", card.detail);
       if (card.progress !== undefined) {
@@ -139,9 +188,20 @@ function renderCoursePanels() {
   scheduleNativeChromeUpdate();
 }
 
-function courseAction(action) {
+function courseAction(action, value) {
   if (!courseAvailable()) return;
   if (APP_STATE.currentView !== "study") return;
+  if (action === "course_level") {
+    const picker = APP_STATE.coursePanels?.cards[0]?.levelPicker;
+    if (APP_STATE.phase !== "READY" || !picker || picker.value === value ||
+        !picker.options.some(o => o.value === value && !o.disabled) ||
+        !availableCourses().some(c => c.level === value)) return;
+    if (!safeSet(STORAGE_KEYS.COURSE_LEVEL + getCurrentStudyLang(), value)) {
+      renderCoursePanels();
+      return showStudySaveError();
+    }
+    return showReadyState();
+  }
   if (!APP_STATE.coursePanels?.cards.some(c => c.action === action) &&
       !(APP_STATE.coursePanels?.tabs.length && ["course_free","course_guided"].includes(action))) return;
   if (action === "course_growth") return showView("user");
