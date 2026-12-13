@@ -45,6 +45,7 @@ class MainViewController: CAPBridgeViewController, UITabBarDelegate {
 
     override open func capacitorDidLoad() {
         super.capacitorDidLoad()
+        bridge?.registerPluginInstance(NativeTTSPlugin())
         bridge?.registerPluginInstance(NativeAnalyticsPlugin())
         bridge?.registerPluginInstance(NativeImageSaverPlugin())
         bridge?.registerPluginInstance(NativeAppSettingsPlugin())

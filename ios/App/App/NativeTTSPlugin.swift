@@ -12,7 +12,12 @@ public class NativeTTSPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "isAvailable", returnType: CAPPluginReturnPromise)
     ]
 
-    private let synthesizer = AVSpeechSynthesizer()
+    private lazy var synthesizer: AVSpeechSynthesizer = {
+        let speech = AVSpeechSynthesizer()
+        // Let iOS manage speech separately from the WebView's media session.
+        speech.usesApplicationAudioSession = false
+        return speech
+    }()
 
     @objc public func speak(_ call: CAPPluginCall) {
         guard let text = call.getString("text"), !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
