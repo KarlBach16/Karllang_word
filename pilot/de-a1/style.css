@@ -1,0 +1,65 @@
+:root{--ink:#162b29;--green:#006d57;--mute:#556d69;--soft:#dff3e8;--border:#dce5df;--amber:#ab561d;color:var(--ink);background:#f4f7f3;font:16px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+*{box-sizing:border-box}
+body{margin:0 auto;padding:0 22px;max-width:900px}
+header,.row,.line,summary,header button{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{padding:25px 0 30px;font-size:14px;font-weight:600}
+header button{font-size:21px;font-weight:760;letter-spacing:-.6px;padding:0}
+header b{width:35px;border-radius:11px;color:#fff;background:var(--green);font:italic 800 24px/35px Georgia,serif}
+header i{display:inline-block;width:21px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px;background:linear-gradient(#232421 33%,#cc4a38 33% 66%,#efc03b 66%)}
+main:focus{outline:none}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(25px,4vw,36px);letter-spacing:-1px;line-height:1.28;margin:9px 0}
+h2{font-size:20px;letter-spacing:-.6px}
+h3{font-size:16px}
+button,input{font:inherit;color:inherit;border:0;background:none}
+button,summary{cursor:pointer}
+button{font-weight:600}
+:focus-visible{outline:3px solid #ce833d;outline-offset:4px}
+small,.note,footer{color:var(--mute);font-size:14px}
+.label{color:var(--green);font-size:13px;letter-spacing:.07em;font-weight:750}
+.grid{display:grid;grid-template-columns:1.25fr 1fr;gap:18px}
+.panel,details{background:white;border:1px solid var(--border);border-radius:22px;padding:26px}
+.hero{background:#123d35;color:white;border-color:#123d35;display:flex;flex-direction:column;align-items:flex-start}
+.hero .label{color:#9ee2bf}
+.hero p{color:#d2e9de;margin-bottom:14px;font-size:15px}
+.hero .row{width:100%;margin:auto 0 14px;justify-content:flex-start;gap:22px;font-size:14px}
+.hero strong{font-size:21px;padding-left:4px}
+.action{display:block;width:100%;min-height:52px;border-radius:14px;background:var(--green);color:white;font-size:16px;font-weight:700;padding:12px}
+.action:hover{filter:brightness(1.08)}
+.hero .action{background:#b5f2cb;color:#123d35}
+.bar{display:flex;overflow:hidden;height:12px;border-radius:8px;background:#e5ebe7;margin:18px 0}
+.bar i,.dot{background:var(--tone)}
+.dot{display:inline-block;border-radius:50%;height:10px;width:10px;margin-right:8px}
+.line{font-size:15px;margin-top:6px;font-variant-numeric:tabular-nums}
+.section{margin:32px 0 14px}
+details{border-radius:17px;padding:0 20px;margin-bottom:10px}
+details[open]{padding-bottom:10px}
+summary{padding:17px 0;list-style:none;font-weight:700}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-size:20px;color:var(--mute)}
+details[open] summary::after{content:"−"}
+summary span{flex:1}
+.task{color:var(--mute);font-size:14px;margin:0 0 14px}
+.lesson{display:block;width:100%;text-align:left;padding:13px 0;border-top:1px solid var(--border)}
+.lesson:hover h3{color:var(--green)}
+.lesson p{font-size:14px;font-weight:400;color:var(--mute);margin-top:2px}
+footer{text-align:center;font-size:12px;padding:26px 0 40px}
+.practice{max-width:580px;margin:0 auto}
+.practice h1{margin:25px 0 12px;font-size:29px}
+.practice .panel{margin-top:15px}
+.practice .note{margin:9px 0}
+.de{font:500 clamp(22px,4vw,29px)/1.4 Georgia,serif;overflow-wrap:anywhere;word-break:normal}
+.example{background:#f1f6f2;border-radius:14px;padding:16px;margin:14px 0}
+.example p{margin-top:6px;font-size:15px}
+.example em{font-size:18px;font-style:normal}
+input{border-radius:12px;border:1.5px solid #9fb5aa;width:100%;padding:12px 14px;margin:10px 0;font-size:20px;line-height:1.4}
+.keys{display:flex;gap:6px;margin-bottom:17px}
+.keys button{flex:1;background:#ebf2ed;border-radius:8px;padding:7px 0;font-size:16px}
+.subtle{display:block;font-size:14px;color:var(--mute);padding:12px;margin:4px auto 0}
+.error{color:#a24325;font-size:14px;margin:4px 0 12px}
+.badge{background:var(--soft);color:var(--green);padding:3px 9px;font-size:12px;border-radius:7px;white-space:nowrap}
+.words{margin:18px 0}
+.words .line{border-top:1px solid var(--border);padding:11px 0;align-items:start}
+.words .line span{font-size:14px;color:var(--mute);text-align:right;max-width:52%}
+button:disabled{cursor:default;opacity:.6}
+@media(max-width:690px){body{padding:0 15px}.grid{grid-template-columns:1fr;gap:12px}.panel{padding:20px}header{padding:17px 2px 22px}details{padding:0 15px}summary{font-size:15px}.practice .panel{padding:18px}.section{margin:23px 0 10px}.line{font-size:14px}.keys{gap:4px}}
