@@ -8,12 +8,27 @@ function coursePanels(run, home, finished, free) {
   const stats = courseStats(course, history, today);
   const total = course.cards.size;
   const seen = total - stats.unseen;
+  if (home) {
+    const week = history.filter(d => d.day > today - 7).flatMap(d => Object.values(d.attempts));
+    const rows = [
+      ["기억 정착", `${stats.retained}개`], ["회상 가능", `${stats.recalled}개`],
+      ["학습 중", `${stats.learning}개`], ["미학습", `${stats.unseen}개`],
+      ["최근 7일 첫 시도 정답률", week.length ? Math.round(100*week.filter(a=>a.correct).length/week.length) + "%" : "기록 없음"],
+    ];
+    if (stats.change !== null) rows.push(["7일 전 대비 기억 정착", `${stats.change > 0 ? "+" : ""}${stats.change}개`]);
+    panels.cards.push({
+      title: "나의 어휘 성장", caption: `독일어 A1 과정 · ${seen} / ${total}개`,
+      detail: "서로 다른 날 두 번 연속 첫 시도에 맞히면 기억 정착으로 표시해요.",
+      progress: seen / total, rows,
+    });
+    return panels;
+  }
+
   const lesson = course.lessons.find(l => l.id === session?.lessonId);
   const todayEntries = Object.values(session?.attempts || {});
   const count = todayEntries.length;
   const correct = todayEntries.filter(a => a.correct).length;
   const day = history.length + (history.at(-1)?.day === today ? 0 : 1);
-  const memory = courseMemory(history);
 
   if (finished) {
     const missed = Object.entries(session.attempts).filter(([,a]) => !a.correct);
@@ -36,6 +51,7 @@ function coursePanels(run, home, finished, free) {
     return panels;
   }
 
+  const memory = courseMemory(history);
   const due = Math.min(...Array.from(memory.values(), state => state.due));
   panels.cards.push({
     caption: `독일어 A1 · ${session ? day + "일차" : "첫 100단어"}`,
@@ -48,29 +64,14 @@ function coursePanels(run, home, finished, free) {
       count ? "이어서 학습하기" : "오늘의 학습 시작하기" } : {}),
   });
 
-  if (home) {
-    const week = history.filter(d => d.day > today - 7).flatMap(d => Object.values(d.attempts));
-    const rows = [
-      ["기억 정착", `${stats.retained}개`], ["회상 가능", `${stats.recalled}개`],
-      ["학습 중", `${stats.learning}개`], ["미학습", `${stats.unseen}개`],
-      ["최근 7일 첫 시도 정답률", week.length ? Math.round(100*week.filter(a=>a.correct).length/week.length) + "%" : "기록 없음"],
-    ];
-    if (stats.change !== null) rows.push(["7일 전 대비 기억 정착", `${stats.change > 0 ? "+" : ""}${stats.change}개`]);
-    panels.cards.push({
-      title: "나의 어휘 성장", caption: `과정 학습 · ${seen} / ${total}개`,
-      detail: "서로 다른 날 두 번 연속 첫 시도에 맞히면 기억 정착으로 표시해요.",
-      progress: seen / total, rows,
-    });
-  } else {
-    panels.cards.push({
-      title: `나의 학습 과정 · ${seen} / ${total}개`, progress: seen / total,
-      rows: course.lessons.map((l, index) => {
-        const n = l.items.filter(i => memory.has(i.wordId)).length;
-        const status = lesson === l && !session.finished ? "오늘" : `${n} / ${l.items.length}`;
-        return [`${index + 1}. ${l.title}`, status];
-      }),
-    });
-  }
+  panels.cards.push({
+    title: `나의 학습 과정 · ${seen} / ${total}개`, progress: seen / total,
+    rows: course.lessons.map((l, index) => {
+      const n = l.items.filter(i => memory.has(i.wordId)).length;
+      const status = lesson === l && !session.finished ? "오늘" : `${n} / ${l.items.length}`;
+      return [`${index + 1}. ${l.title}`, status];
+    }),
+  });
   return panels;
 }
 
@@ -140,13 +141,11 @@ function renderCoursePanels() {
 
 function courseAction(action) {
   if (!courseAvailable()) return;
-  const home = APP_STATE.currentView === "user";
-  if (!home && APP_STATE.currentView !== "study") return;
+  if (APP_STATE.currentView !== "study") return;
   if (!APP_STATE.coursePanels?.cards.some(c => c.action === action) &&
       !(APP_STATE.coursePanels?.tabs.length && ["course_free","course_guided"].includes(action))) return;
   if (action === "course_growth") return showView("user");
   if (!safeSet(STORAGE_KEYS.STUDY_PATH, action === "course_free" ? "free" : "guided")) return showStudySaveError();
-  if (home) goToStudyFromNav();
-  else showReadyState();
+  showReadyState();
   if (action === "course_start") startCourse();
 }

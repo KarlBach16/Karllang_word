@@ -126,7 +126,7 @@ extension KarlNativeDesign {
     static func appendCourse(_ payload: [String: Any]?, to stack: UIStackView,
                              action: ((String, String?) -> Void)?) -> Bool {
         guard let payload else { return false }
-        if let tabs = payload["tabs"] as? [String], tabs.count == 2 {
+        if action != nil, let tabs = payload["tabs"] as? [String], tabs.count == 2 {
             let control = UISegmentedControl(items: tabs)
             control.selectedSegmentIndex = payload["selected"] as? Int ?? 0
             control.addAction(UIAction { [weak control] _ in
@@ -178,7 +178,7 @@ extension KarlNativeDesign {
                 value.widthAnchor.constraint(lessThanOrEqualTo: line.widthAnchor, multiplier: 0.6).isActive = true
                 content.addArrangedSubview(line)
             }
-            if let name = card["action"] as? String, let text = card["button"] as? String {
+            if action != nil, let name = card["action"] as? String, let text = card["button"] as? String {
                 let button = UIButton(configuration: filledActionConfiguration(title: text, color: Color.green))
                 configureActionTitle(button)
                 button.heightAnchor.constraint(greaterThanOrEqualToConstant: Layout.actionHeight).isActive = true

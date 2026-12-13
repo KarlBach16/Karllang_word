@@ -1,7 +1,6 @@
 import UIKit
 
 final class NativeHomeViewController: UIViewController {
-    var onAction: ((String, String?) -> Void)?
     private let scrollView = UIScrollView()
     private let stackView = UIStackView()
     private var payload: [String: Any] = [:]
@@ -44,8 +43,8 @@ final class NativeHomeViewController: UIViewController {
             stackView.removeArrangedSubview($0)
             $0.removeFromSuperview()
         }
-        KarlNativeDesign.appendCourse(payload["course"] as? [String: Any], to: stackView, action: onAction)
         buildAttendanceCard()
+        KarlNativeDesign.appendCourse(payload["course"] as? [String: Any], to: stackView, action: nil)
         buildProgressCard()
     }
 

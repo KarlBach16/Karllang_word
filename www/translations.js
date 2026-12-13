@@ -68,8 +68,7 @@ start_screen_hint: "",
 
     /* 사용자 뷰 */
     user_title: "홈",
-    cefr_practiced: "학습 {n}개",
-    user_cefr_title: "CEFR 진척도 · Lv.2 이상",
+    user_cefr_title: "CEFR 진척도",
     user_level_title_cjk: "단어 진척도",
     user_settings_title: "학습 설정",
     attendance_title: "출석",
@@ -321,8 +320,7 @@ en: {
 
     /* 사용자 뷰 */
     user_title: "Home",
-    cefr_practiced: "Practiced {n}",
-    user_cefr_title: "CEFR progress · Lv. 2+",
+    user_cefr_title: "CEFR progress",
     user_level_title_cjk: "Word Level Progress",
     user_settings_title: "Study settings",
     attendance_title: "Attendance",
@@ -575,8 +573,7 @@ de: {
 
     /* 사용자 뷰 */
     user_title: "Startseite",
-    cefr_practiced: "Geübt {n}",
-    user_cefr_title: "GER-Fortschritt · Stufe 2+",
+    user_cefr_title: "GER-Fortschritt",
     user_level_title_cjk: "Wortschatzfortschritt",
     user_settings_title: "Lerneinstellungen",
     attendance_title: "Anwesenheit",
@@ -831,8 +828,7 @@ es: {
 
     /* 사용자 뷰 */
     user_title: "Inicio",
-    cefr_practiced: "Practicadas {n}",
-    user_cefr_title: "Progreso MCER · Nivel 2+",
+    user_cefr_title: "Progreso MCER",
     user_level_title_cjk: "Progreso de vocabulario",
     user_settings_title: "Ajustes de estudio",
     attendance_title: "Asistencia",
@@ -1089,8 +1085,7 @@ fr: {
 
     /* 사용자 뷰 */
     user_title: "Accueil",
-    cefr_practiced: "Travaillés {n}",
-    user_cefr_title: "Progrès CECRL · Niveau 2+",
+    user_cefr_title: "Progrès CECRL",
     user_level_title_cjk: "Progression du vocabulaire",
     user_settings_title: "Paramètres d’étude",
     attendance_title: "Présence",
@@ -1343,8 +1338,7 @@ it: {
 
     /* 사용자 뷰 */
     user_title: "Home",
-    cefr_practiced: "Studiate {n}",
-    user_cefr_title: "Progressi QCER · Livello 2+",
+    user_cefr_title: "Progressi QCER",
     user_level_title_cjk: "Progressi del vocabolario",
     user_settings_title: "Impostazioni di studio",
     attendance_title: "Presenza",
@@ -1597,8 +1591,7 @@ pt: {
 
     /* 사용자 뷰 */
     user_title: "Início",
-    cefr_practiced: "Praticadas {n}",
-    user_cefr_title: "Progresso QECR · Nível 2+",
+    user_cefr_title: "Progresso QECR",
     user_level_title_cjk: "Progresso de vocabulário",
     user_settings_title: "Configurações de estudo",
     attendance_title: "Presença",
@@ -1852,8 +1845,7 @@ ja: {
 
     /* 사용자 뷰 */
     user_title: "ホーム",
-    cefr_practiced: "学習 {n}語",
-    user_cefr_title: "CEFR進捗 · Lv.2以上",
+    user_cefr_title: "CEFR進捗",
     user_level_title_cjk: "語彙の進捗",
     user_settings_title: "学習設定",
     attendance_title: "出席",
@@ -2104,8 +2096,7 @@ zh: {
 
     /* 사용자 뷰 */
     user_title: "首页",
-    cefr_practiced: "已练 {n} 词",
-    user_cefr_title: "CEFR 进度 · 2级及以上",
+    user_cefr_title: "CEFR 进度",
     user_level_title_cjk: "词汇进度",
     user_settings_title: "学习设置",
     attendance_title: "出勤",
@@ -2356,8 +2347,7 @@ ru: {
     
     /* 사용자 뷰 */
     user_title: "Главная",
-    cefr_practiced: "Изучено {n}",
-    user_cefr_title: "Прогресс CEFR · Ур. 2+",
+    user_cefr_title: "Прогресс CEFR",
     user_level_title_cjk: "Прогресс словарного запаса",
     user_settings_title: "Настройки обучения",
     attendance_title: "Посещаемость",

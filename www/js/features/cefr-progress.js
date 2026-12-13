@@ -24,11 +24,9 @@ function updateCefrProgress() {
   const levels = ["A1", "A2", "B1", "B2"];
 
   const total = {};
-  const done = {};
   const practiced = {};
   levels.forEach((lvl) => {
     total[lvl] = 0;
-    done[lvl] = 0;
     practiced[lvl] = 0;
   });
 
@@ -39,11 +37,8 @@ function updateCefrProgress() {
 
     total[rawLevel] += 1;
 
-    const st = getWordState(w);
-    if (st.level > 0) practiced[rawLevel]++;
-    if (st.level >= 2) {
-      done[rawLevel] += 1;
-    }
+    // Course and free study share one SRS record per word.
+    if (getWordState(w).level > 0) practiced[rawLevel]++;
   });
 
   levels.forEach((lvl) => {
@@ -51,12 +46,9 @@ function updateCefrProgress() {
     const label = DOM.cefrCounts[lvl];
     if (!bar || !label) return;
 
-    const tTotal = total[lvl] || 0;
-    const tDone = done[lvl] || 0;
-    const percent = tTotal > 0 ? (tDone / tTotal) * 100 : 0;
-
-    bar.style.width = tTotal > 0 ? `${percent}%` : "0%";
-    const seen = trKey("cefr_practiced", "Practiced {n}").replace("{n}", practiced[lvl]);
-    label.textContent = `${seen} · ${tDone}/${tTotal}`;
+    const count = practiced[lvl];
+    const percent = total[lvl] ? (count / total[lvl]) * 100 : 0;
+    bar.style.width = `${percent}%`;
+    label.textContent = `${count}/${total[lvl]}`;
   });
 }

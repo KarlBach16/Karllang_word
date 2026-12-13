@@ -100,7 +100,7 @@ final class KarlNativeDesign {
         if (course == null) return false;
         Context context = parent.getContext();
         JSONArray tabs = course.optJSONArray("tabs");
-        if (tabs != null && tabs.length() == 2) {
+        if (listener != null && tabs != null && tabs.length() == 2) {
             LinearLayout bar = new LinearLayout(context);
             bar.setBackground(rounded(context, Color.rgb(235, 235, 240), 12));
             int pad = dp(context, 3);
@@ -155,7 +155,7 @@ final class KarlNativeDesign {
                 line.addView(value);
                 addCourseLine(card, line);
             }
-            if (data.has("action")) {
+            if (listener != null && data.has("action")) {
                 TextView button = actionButton(context, data.optString("button"), GREEN, Color.WHITE, false, false);
                 button.setOnClickListener(v -> listener.onAction(data.optString("action"), null));
                 addCourseLine(card, button);

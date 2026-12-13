@@ -176,7 +176,7 @@ public class MainActivity extends BridgeActivity {
         settingsParams.topMargin = dp(56);
         settingsParams.bottomMargin = dp(80);
         nativeChromeRoot.addView(nativeSettingsView, settingsParams);
-        nativeHomeView = new NativeHomeView(this, this::requestNativeStudyAction);
+        nativeHomeView = new NativeHomeView(this);
         nativeHomeView.setVisibility(View.GONE);
         FrameLayout.LayoutParams homeParams = new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,

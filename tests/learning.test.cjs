@@ -138,7 +138,7 @@ test("leaving a pending transition cannot complete an empty session", () => {
   assert.equal(run("APP_STATE.phase"), "READY");
 });
 
-test("home distinguishes exposure from progress and counts a repeated word once", () => {
+test("home uses the same distinct practiced words for the CEFR count and bar", () => {
   const { run, DOM } = learningApp();
   run(fs.readFileSync(path.join(ROOT, "www/js/features/cefr-progress.js"), "utf8"));
   DOM.cefrBars = { A1: {style:{}} };
@@ -150,8 +150,8 @@ test("home distinguishes exposure from progress and counts a repeated word once"
     saveWordState({id:"1",level:2,isNew:false});
     updateCefrProgress();
   `);
-  assert.equal(DOM.cefrCounts.A1.textContent, "Practiced 2 · 1/3");
-  assert.ok(Math.abs(parseFloat(DOM.cefrBars.A1.style.width) - 100 / 3) < 0.001);
+  assert.equal(DOM.cefrCounts.A1.textContent, "2/3");
+  assert.ok(Math.abs(parseFloat(DOM.cefrBars.A1.style.width) - 200 / 3) < 0.001);
 });
 
 test("a damaged recovery journal or backup keeps originals protected", () => {

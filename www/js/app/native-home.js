@@ -10,7 +10,7 @@ function getNativeHomePayload() {
   }));
 
   const levels = ["A1", "A2", "B1", "B2"].map((level) => {
-    const count = DOM.cefrCounts?.[level]?.textContent?.trim() || "0/0 (0%)";
+    const count = DOM.cefrCounts?.[level]?.textContent?.trim() || "0/0";
     const width = Number.parseFloat(DOM.cefrBars?.[level]?.style.width || "0") || 0;
     return {
       label: DOM.cefrLabels?.[level]?.textContent?.trim() || level,
