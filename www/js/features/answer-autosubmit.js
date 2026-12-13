@@ -1,20 +1,41 @@
 // Auto-submit support for copy/cram answer inputs, including IME cleanup.
 
-let ANSWER_INPUT_COMPOSING = false;
-let answerCompositionTimer = null;
-
 function normalizeCopyAnswer(text) {
   return (text || "").trim().normalize("NFC");
 }
 
-function finishAnswerComposition() {
-  // The final input event can arrive after compositionend in a WebView.
-  clearTimeout(answerCompositionTimer);
-  answerCompositionTimer = setTimeout(() => {
-    answerCompositionTimer = null;
-    ANSWER_INPUT_COMPOSING = false;
-    checkAnswerInputAutoSubmit();
-  }, 0);
+// Composition belongs to the field. Replacing a pilot question must not let
+// the previous field's delayed WebView event confirm the next answer.
+function bindAnswerInput(input, { getTarget, onAutoSubmit, onEnter }) {
+  let composing = false;
+  let timer = null;
+
+  function checkAnswer() {
+    if (composing || input.isConnected === false) return;
+    const typed = normalizeCopyAnswer(input.value);
+    if (typed && typed === normalizeCopyAnswer(getTarget())) onAutoSubmit();
+  }
+
+  input.addEventListener("input", event => {
+    if (!event.isComposing) checkAnswer();
+  });
+  input.addEventListener("compositionstart", () => {
+    clearTimeout(timer);
+    composing = true;
+  });
+  input.addEventListener("compositionend", () => {
+    // The final input event can arrive after compositionend in a WebView.
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      composing = false;
+      checkAnswer();
+    }, 0);
+  });
+  input.addEventListener("keydown", event => {
+    if (event.key === "Enter" && !event.isComposing && !composing && event.keyCode !== 229) {
+      onEnter();
+    }
+  });
 }
 
 function getAutoSubmitTargetText() {
@@ -35,22 +56,4 @@ function getAutoSubmitTargetText() {
   }
 
   return "";
-}
-
-function checkAnswerInputAutoSubmit() {
-  if (!DOM.answerInput || APP_STATE.phase !== "QUESTION") return false;
-
-  if (ANSWER_INPUT_COMPOSING) return false;
-
-  const isCram =
-    TRAINING_MODE_ACTIVE &&
-    TRAINING_MODE_KIND === "cram";
-  const isCopy = !isCram && SETTINGS.mode === "copy";
-  if (!isCram && !isCopy) return false;
-
-  const typed = normalizeCopyAnswer(DOM.answerInput.value);
-  if (!typed || typed !== normalizeCopyAnswer(getAutoSubmitTargetText())) return false;
-  handleConfirm();
-  DOM.answerInput.value = "";
-  return true;
 }

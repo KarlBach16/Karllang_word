@@ -152,22 +152,19 @@ function attachEvents() {
   }
 
   if (DOM.answerInput) {
-    DOM.answerInput.addEventListener("input", checkAnswerInputAutoSubmit);
-    DOM.answerInput.addEventListener("compositionstart", () => {
-      clearTimeout(answerCompositionTimer);
-      ANSWER_INPUT_COMPOSING = true;
-    });
-    DOM.answerInput.addEventListener("compositionend", finishAnswerComposition);
-    DOM.answerInput.addEventListener("keydown", (e) => {
-      if (
-        e.key === "Enter" && !e.isComposing && !ANSWER_INPUT_COMPOSING && e.keyCode !== 229 &&
-        APP_STATE.phase === "QUESTION" &&
-        (TRAINING_MODE_KIND === "cram" || SETTINGS.mode === "typing" || SETTINGS.mode === "copy")
-      ) {
+    bindAnswerInput(DOM.answerInput, {
+      getTarget: getAutoSubmitTargetText,
+      onAutoSubmit() {
         handleConfirm();
-      }
+        DOM.answerInput.value = "";
+      },
+      onEnter() {
+        if (APP_STATE.phase === "QUESTION" &&
+            (TRAINING_MODE_KIND === "cram" || SETTINGS.mode === "typing" || SETTINGS.mode === "copy")) {
+          handleConfirm();
+        }
+      },
     });
-
   }
 
   if (DOM.ratingButtons) {

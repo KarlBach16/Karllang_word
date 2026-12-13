@@ -5,16 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>KarlLang · 독일어 첫 100단어</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="../../www/answer-input.css">
 </head>
 <body>
   <header>
-    <button id="home" aria-label="오늘의 학습으로 돌아가기"><b>K</b> KarlLang</button>
+    <button id="home" aria-label="오늘의 학습으로 돌아가기">KarlLang</button>
     <span><i></i> Deutsch &nbsp;·&nbsp; A1</span>
   </header>
   <main id="screen" tabindex="-1"></main>
   <footer>독일어 첫 100단어 시범 과정 · 이 브라우저에만 저장됩니다.<br>기존 앱의 학습 기록과 연결되지 않습니다.</footer>
   <script src="../../www/data/de/words_de_a1.js"></script>
   <script src="../../www/js/study/word-text.js"></script>
+  <script src="../../www/js/core/utils.js"></script>
+  <script src="../../www/js/features/answer-autosubmit.js"></script>
   <script src="course.js"></script>
   <script src="../engine.js"></script>
   <script src="view.js"></script>

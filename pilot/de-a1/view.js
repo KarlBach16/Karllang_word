@@ -130,6 +130,9 @@ function practice() {
   const check = step.kind === "check";
   const assisted = ["copy","cram","cramAgain"].includes(step.kind);
   const card = course.cards.get(step.id);
+  const ghost = step.kind === "cramAgain" ? buildFirstLetterGhostHtmlForCram(card.target)
+    : step.kind === "cram" ? buildFullGhostHtml(card.target)
+    : assisted ? escape(card.target) : "";
   const count = session.fresh.length + session.review.length;
   const done = Object.values(session.attempts).filter(a => a.stage === "done").length;
   const label = step.kind === "recall" ? (session.fresh.includes(step.id) ? "새 단어" : "복습") : "연습";
@@ -141,25 +144,20 @@ function practice() {
       <h1>${escape(check ? step.lesson.check.ko : card.cue)}</h1>
       ${check ? `<p class="de" lang="de">${escape(step.lesson.check.sentence)}</p>` : ""}
       ${assisted ? `<div class="example"><div class="de" lang="de">${escape(card.target)}</div><p lang="de">${escape(card.example)}</p></div>` : ""}
-      <form autocomplete="off">
-        <input id="answer" aria-label="독일어 답" placeholder="${assisted ? "보면서 따라 쓰기" : "독일어로 입력"}" lang="de" autocapitalize="off" autocorrect="off" spellcheck="false">
-        <div class="keys">${[..."äöüßÄÖÜ"].map(c=>`<button type="button">${c}</button>`).join("")}</div>
-        <div id="feedback" role="status" class="error"></div>
-        <button class="action">확인</button>
-        ${assisted ? "" : '<button class="subtle" id="skip" type="button">아직 모르겠어요</button>'}
-      </form>
+      <div id="inputArea" class="input-area">
+        <div class="copy-wrapper">
+          <span id="copyGhost" class="copy-ghost" aria-hidden="true" lang="de">${ghost}</span>
+          <input type="text" id="answerInput" aria-label="독일어 답" lang="de" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+        </div>
+      </div>
+      <div id="feedback" role="status" class="error"></div>
+      ${step.kind === "copy" ? "" : '<button class="action" id="mainBtn">확인</button>'}
+      ${assisted ? "" : '<button class="subtle" id="skipBtn">정답 보기</button>'}
     </div>
     <button class="subtle" id="back">오늘 화면으로 돌아가기</button>
   </section>`);
-  const input = root.querySelector("#answer");
+  const input = root.querySelector("#answerInput");
   const feedback = root.querySelector("#feedback");
-  root.querySelectorAll(".keys button").forEach(button => {
-    button.onmousedown = event => event.preventDefault();
-    button.onclick = () => {
-      input.setRangeText(button.textContent, input.selectionStart, input.selectionEnd, "end");
-      input.focus();
-    };
-  });
   root.querySelector("#back").onclick = home;
   function submit(value) {
     if (!input.isConnected) return;
@@ -183,10 +181,14 @@ function practice() {
       <button class="action" id="next">${next.finished ? "결과 보기" : "계속하기"} →</button></section>`);
     root.querySelector("#next").onclick = practice;
   }
-  input.onkeydown = event => { if (event.key === "Enter" && event.isComposing) event.preventDefault(); };
-  root.querySelector("form").onsubmit = event => { event.preventDefault(); submit(input.value); };
-  const skip = root.querySelector("#skip");
-  if (skip) skip.onclick = () => submit(null);
+  const confirm = () => submit(input.value);
+  bindAnswerInput(input, {
+    getTarget: () => assisted ? card.target : "",
+    onAutoSubmit: confirm,
+    onEnter: confirm,
+  });
+  root.querySelector("#mainBtn")?.addEventListener("click", confirm);
+  root.querySelector("#skipBtn")?.addEventListener("click", () => submit(null));
   input.focus({ preventScroll:true });
 }
 

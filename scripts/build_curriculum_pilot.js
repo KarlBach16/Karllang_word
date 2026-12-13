@@ -16,7 +16,7 @@ function inline(file) {
   return "const WORDS_DE_A1 = " + JSON.stringify(data).replaceAll("<", "\\u003c") + ";";
 }
 const html = read("index.html")
-  .replace('<link rel="stylesheet" href="style.css">', () => "<style>" + read("style.css") + "</style>")
+  .replace(/<link rel="stylesheet" href="([^"]+)">/g, (_, file) => "<style>" + read(file) + "</style>")
   .replace(/<script src="([^"]+)"><\/script>/g, (_, file) => "<script>" + inline(file) + "</script>");
 const output = path.join(root, "tmp", "KarlLang-de-A1.html");
 fs.mkdirSync(path.dirname(output), { recursive: true });
