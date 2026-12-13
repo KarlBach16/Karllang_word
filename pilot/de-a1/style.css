@@ -1,62 +1,116 @@
-:root{--ink:#162b29;--green:#006d57;--mute:#556d69;--soft:#dff3e8;--border:#dce5df;--amber:#ab561d;color:var(--ink);background:#f4f7f3;font:16px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
-*{box-sizing:border-box}
-body{margin:0 auto;padding:0 22px;max-width:900px}
-header,.row,.line,summary{display:flex;align-items:center;justify-content:space-between;gap:10px}
-header{padding:25px 0 30px;font-size:14px;font-weight:600}
-header button{font-size:21px;font-weight:760;letter-spacing:-.6px;padding:0}
-header i{display:inline-block;width:21px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px;background:linear-gradient(#232421 33%,#cc4a38 33% 66%,#efc03b 66%)}
-main:focus{outline:none}
-h1,h2,h3,p{margin:0}
-h1{font-size:clamp(25px,4vw,36px);letter-spacing:-1px;line-height:1.28;margin:9px 0}
-h2{font-size:20px;letter-spacing:-.6px}
-h3{font-size:16px}
-button,input{font:inherit;color:inherit;border:0;background:none}
-button,summary{cursor:pointer}
-button{font-weight:600}
-:focus-visible{outline:3px solid #ce833d;outline-offset:4px}
-small,.note,footer{color:var(--mute);font-size:14px}
-.label{color:var(--green);font-size:13px;letter-spacing:.07em;font-weight:750}
-.grid{display:grid;grid-template-columns:1.25fr 1fr;gap:18px}
-.panel,details{background:white;border:1px solid var(--border);border-radius:22px;padding:26px}
-.hero{background:#123d35;color:white;border-color:#123d35;display:flex;flex-direction:column;align-items:flex-start}
-.hero .label{color:#9ee2bf}
-.hero p{color:#d2e9de;margin-bottom:14px;font-size:15px}
-.hero .row{width:100%;margin:auto 0 14px;justify-content:flex-start;gap:22px;font-size:14px}
-.hero strong{font-size:21px;padding-left:4px}
-.action{display:block;width:100%;min-height:52px;border-radius:14px;background:var(--green);color:white;font-size:16px;font-weight:700;padding:12px}
-.action:hover{filter:brightness(1.08)}
-.hero .action{background:#b5f2cb;color:#123d35}
-.bar{display:flex;overflow:hidden;height:12px;border-radius:8px;background:#e5ebe7;margin:18px 0}
-.bar i,.dot{background:var(--tone)}
-.dot{display:inline-block;border-radius:50%;height:10px;width:10px;margin-right:8px}
-.line{font-size:15px;margin-top:6px;font-variant-numeric:tabular-nums}
-.section{margin:32px 0 14px}
-details{border-radius:17px;padding:0 20px;margin-bottom:10px}
-details[open]{padding-bottom:10px}
-summary{padding:17px 0;list-style:none;font-weight:700}
-summary::-webkit-details-marker{display:none}
-summary::after{content:"+";font-size:20px;color:var(--mute)}
-details[open] summary::after{content:"−"}
-summary span{flex:1}
-.task{color:var(--mute);font-size:14px;margin:0 0 14px}
-.lesson{display:block;width:100%;text-align:left;padding:13px 0;border-top:1px solid var(--border)}
-.lesson:hover h3{color:var(--green)}
-.lesson p{font-size:14px;font-weight:400;color:var(--mute);margin-top:2px}
-footer{text-align:center;font-size:12px;padding:26px 0 40px}
-.practice{max-width:580px;margin:0 auto}
-.practice h1{margin:25px 0 12px;font-size:29px}
-.practice .panel{margin-top:15px}
-.practice .note{margin:9px 0}
-.de{font:500 clamp(22px,4vw,29px)/1.4 Georgia,serif;overflow-wrap:anywhere;word-break:normal}
-.example{background:#f1f6f2;border-radius:14px;padding:16px;margin:14px 0}
-.example p{margin-top:6px;font-size:15px}
-.example em{font-size:18px;font-style:normal}
-.input-area{--color-primary:var(--green);--color-border-soft:rgba(60,60,67,.18);--color-text-dark:var(--ink)}
-.subtle{display:block;font-size:14px;color:var(--mute);padding:12px;margin:4px auto 0}
-.error{color:#a24325;font-size:14px;margin:4px 0 12px}
-.badge{background:var(--soft);color:var(--green);padding:3px 9px;font-size:12px;border-radius:7px;white-space:nowrap}
-.words{margin:18px 0}
-.words .line{border-top:1px solid var(--border);padding:11px 0;align-items:start}
-.words .line span{font-size:14px;color:var(--mute);text-align:right;max-width:52%}
-button:disabled{cursor:default;opacity:.6}
-@media(max-width:690px){body{padding:0 15px}.grid{grid-template-columns:1fr;gap:12px}.panel{padding:20px}header{padding:17px 2px 22px}details{padding:0 15px}summary{font-size:15px}.practice .panel{padding:18px}.section{margin:23px 0 10px}.line{font-size:14px}}
+/* The app stylesheet owns typography, colors and study controls. The standalone
+   page scrolls as a document and mirrors KarlNativeDesign for the shell. */
+:root {
+  --muted: #6e6e73;
+  --track: #e5e5ea;
+  --separator: rgba(60,60,67,.14);
+  --gap: 14px;
+  --card-inset: 18px;
+}
+html, body { height:auto }
+body {
+  display:block;
+  overflow:visible;
+  background:var(--color-app-background);
+  line-height:1.4;
+  word-break:keep-all;
+  overflow-wrap:anywhere;
+}
+header { background:white; border-bottom:1px solid var(--separator) }
+header .row, main, footer { max-width:900px; margin:0 auto }
+header .row { min-height:54px; padding:0 20px; font-size:15px; color:var(--muted) }
+header button { padding:0; font-size:22px; font-weight:700; color:#181a1e }
+header i {
+  display:inline-block;
+  width:21px; height:14px; border-radius:3px;
+  vertical-align:-2px; margin-right:6px;
+  background:linear-gradient(#232421 33%,#cc4a38 33% 66%,#efc03b 66%);
+}
+main { padding:16px }
+footer { text-align:center; color:var(--muted); font-size:13px; padding:6px 16px 28px }
+h1,h2,h3,p { margin:0 }
+h1,h2 { font-size:20px; line-height:1.3 }
+h1 { margin:8px 0 }
+h3 { font-size:17px }
+button, summary { cursor:pointer }
+button { border:none; background:none; color:inherit; min-height:44px }
+:where(button:not(.btn),button.action) { font:inherit }
+#mainCard { line-height:normal }
+button:disabled { cursor:default; opacity:.55 }
+body :is(button,summary,select,a):focus-visible { outline:2px solid var(--color-secondary) !important; outline-offset:2px }
+.row,.line,summary { display:flex; align-items:center; justify-content:space-between; gap:10px }
+.line { margin-top:8px; font-variant-numeric:tabular-nums }
+small,.note,.task,.lesson p,.hero p { font-size:15px; color:var(--muted) }
+.note { margin-top:12px; font-size:14px }
+.label { font-weight:600; font-size:15px; color:var(--color-secondary) }
+.grid { display:grid; grid-template-columns:1fr 1fr; gap:var(--gap) }
+.panel,details { background:white; border-radius:14px; padding:var(--card-inset); min-width:0 }
+.hero { display:flex; flex-direction:column; align-items:center; text-align:center; justify-content:center }
+.hero .row { margin:18px 0; gap:24px; font-size:15px; color:var(--muted) }
+.hero strong { color:var(--color-text-dark); font-size:19px; margin-left:3px }
+.btn.action { width:100%; min-height:48px; font-size:17px; box-shadow:none }
+.bar { display:flex; overflow:hidden; height:10px; border-radius:5px; background:var(--track); margin:14px 0 }
+.bar i,.dot { background:var(--tone) }
+.dot { display:inline-block; height:10px; width:10px; border-radius:50%; margin-right:9px }
+.section { margin:24px 2px 12px }
+details { padding:0 var(--card-inset); margin-bottom:var(--gap) }
+details[open] { padding-bottom:6px }
+summary { padding:16px 0; list-style:none; font-size:17px; font-weight:700 }
+summary::-webkit-details-marker { display:none }
+summary::after {
+  content:""; width:7px; height:7px; border:solid var(--muted); border-width:0 2px 2px 0;
+  transform:rotate(45deg); margin:0 2px 4px; flex:none;
+}
+details[open] summary::after { transform:rotate(225deg); margin-top:6px }
+summary span { flex:1 }
+summary small { white-space:nowrap; font-weight:500 }
+.task { margin-bottom:14px }
+.lesson { display:block; width:100%; text-align:left; padding:14px 0; border-top:1px solid var(--separator) }
+.lesson p { margin-top:4px }
+.lesson:active, .subtle:active { opacity:.7 }
+.badge { color:var(--color-secondary); background:rgba(41,98,255,.07); font-size:13px; font-weight:650; padding:4px 10px; border-radius:999px; white-space:nowrap }
+.practice { max-width:540px; margin:0 auto }
+.de { font-size:19px; font-weight:600; line-height:1.4; word-break:normal }
+.example { background:var(--color-app-background); border-radius:12px; padding:14px; margin:14px 0 }
+.example p { margin-top:5px; font-size:15px }
+#mainCard .de, #mainCard .example { text-align:center; margin:6px 0 14px }
+#mainCard .example .de { margin:0 }
+#mainCard .button-group:empty { display:none }
+.subtle { display:block; font-size:16px; color:var(--color-secondary); padding:10px; margin:8px auto 0; font-weight:600 }
+.words { margin:14px 0 }
+.words .line { border-top:1px solid var(--separator); padding:10px 0 2px; align-items:start }
+.words .line span { font-size:15px; color:var(--muted); text-align:right; max-width:52% }
+@media(max-width:720px) {
+  .grid { grid-template-columns:1fr }
+  .row h2 { font-size:19px }
+  .row small { font-size:14px }
+}
+@media(max-width:360px) {
+  :root { --card-inset:14px }
+  main { padding:12px }
+  summary { font-size:16px; gap:7px }
+  .row { flex-wrap:wrap; gap:4px }
+}
+
+.result { display:grid; gap:var(--gap) }
+.finished { text-align:center; padding-top:10px }
+.finished h1 { font-size:24px; margin:4px 0 }
+.result h2 { font-size:18px }
+.result .line b { color:var(--color-secondary) }
+.result p + p,.result h3 + p { margin-top:8px }
+.result .words,.result .example { margin-bottom:0 }
+.report-link {
+  display:flex; align-items:center; justify-content:space-between; width:100%;
+  border-top:1px solid var(--separator); margin:12px 0 -8px; padding:4px 0 0;
+  font-weight:600; color:var(--color-secondary);
+}
+.report-link::after { content:"›"; font-size:22px; font-weight:400 }
+.report details[open] { padding-bottom:var(--card-inset) }
+.report details[open] summary { border-bottom:1px solid var(--separator) }
+.report label { display:block; font-weight:600; margin-top:16px }
+.report select {
+  display:block; width:100%; min-height:44px; margin-top:6px;
+  font:inherit; font-weight:400; color:var(--color-secondary);
+  padding:8px; background:var(--color-app-background); border:none; border-radius:10px;
+}
+.report details p:not(:empty) { font-size:14px; color:var(--muted); margin-top:10px }

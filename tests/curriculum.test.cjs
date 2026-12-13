@@ -7,7 +7,7 @@ const { ROOT } = require("./helpers/app-context.cjs");
 
 const ctx = vm.createContext({ structuredClone });
 for (const file of ["www/data/de/words_de_a1.js", "www/js/study/word-text.js",
-  "pilot/de-a1/course.js", "pilot/engine.js"]) {
+  "pilot/de-a1/course.js", "pilot/engine.js", "pilot/report.js"]) {
   vm.runInContext(fs.readFileSync(path.join(ROOT, file), "utf8"), ctx, { filename: file });
 }
 const { compileCourse, courseDay, courseStats, courseStep, courseMemory, planCourseDay, answerCourseStep } = ctx;
@@ -125,4 +125,48 @@ test("14 complete study days include 4 review days and measure genuine first att
     assert.equal(final.retained,misses.size ? 0 : 100);
     assert.equal(final.change,final.retained-courseStats(course,history,start+6).retained);
   }
+});
+
+test("pilot report uses first tries, distinguishes next-day reviews and counts partial days", () => {
+  const first = planCourseDay(course, [], start);
+  const [a, b] = first.fresh;
+  const day1 = runDay(first, new Set([a, b]), new Set([b])).session;
+  const day2 = runDay(planCourseDay(course, [day1], start + 1), new Set([b])).session;
+  const day3 = planCourseDay(course, [day1, day2], start + 2);
+  const partial = answerCourseStep(course, day3, null);
+  const history = [day1, day2, partial];
+  const original = JSON.stringify(history);
+  const report = ctx.pilotReport(course, history);
+  assert.equal(report.days[0].firstTry.correct, 8);
+  assert.equal(report.days[0].nextDay.total, 0);
+  assert.equal(report.days[1].retained, 8);
+  assert.equal(report.nextDay.total, 10);
+  assert.equal(report.nextDay.correct, 9);
+  assert.equal(report.days[2].firstTry.total, 1);
+  assert.equal(report.days[2].finished, false);
+  assert.equal(report.firstTry.total, 31);
+  assert.equal(report.firstTry.correct, 27);
+  assert.equal(JSON.stringify(history), original);
+
+  const late = runDay(planCourseDay(course, [day1], start + 2)).session;
+  const skipped = ctx.pilotReport(course, [day1, late]);
+  assert.equal(skipped.nextDay.total, 0);
+  assert.equal(skipped.days[1].review.total, 10);
+  assert.equal(skipped.days[1].number, 2);
+});
+
+test("first 14 study days exclude later reviews and export only permitted responses and totals", () => {
+  const history = [];
+  for (let i = 0; i < 17; i++) {
+    const session = planCourseDay(course, history, start + i);
+    if (session) history.push(runDay(session).session);
+  }
+  assert.ok(history.length > 14);
+  const report = ctx.pilotReport(course, history, (_, name) =>
+    ({ start: "쉬웠어요", load: "적당했어요", continue: "네" }[name] || "private text"));
+  assert.equal(report.days.length, 14);
+  assert.deepEqual(Array.from(report.days.filter(d => Object.keys(d.responses).length), d => d.number), [1,4,8,12,14]);
+  assert.equal(report.days.at(-1).responses.continue, "네");
+  assert.equal(report.days.at(-1).retained, courseStats(course, history.slice(0, 14), start + 13).retained);
+  assert.doesNotMatch(JSON.stringify(report), /private text|attempts|wordId|Hallo/);
 });
