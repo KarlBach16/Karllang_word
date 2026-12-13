@@ -126,6 +126,8 @@ function showCourseQuestion() {
   badge.style.display = "block";
   badge.textContent = labels[step.kind];
   DOM.questionDisplay.textContent = check ? step.lesson.check.ko : card.cue;
+  // Revealing a missed word goes straight to copy, without an answer screen.
+  if (step.kind === "copy") appendAnswerActions(card.target, card.word);
   const pos = getPosLabelForLang(normalizePosKey(card.word.pos), "ko") || card.word.pos;
   DOM.hintDisplay.textContent = check ? step.lesson.check.sentence :
     assisted ? card.example : pos + (card.word.pos === "Nomen" ? " · 정관사 포함" : "");
@@ -168,12 +170,9 @@ function confirmCourseStep(value) {
   const correct = check ? next.checkCorrect : next.attempts[step.id].stage === "done";
   setPhase("ANSWER");
   DOM.answerInput.blur();
-  DOM.answerInput.disabled = true;
-  DOM.inputArea.style.display = "none";
   DOM.skipBtn.style.display = "none";
   DOM.mainCard.classList.add(correct ? "card-correct" : "card-wrong");
-  DOM.questionDisplay.textContent = card.target;
-  DOM.hintDisplay.textContent = card.cue;
+  renderAnswerWithSpeaker(card.target, card.cue, card.word, "typing");
   DOM.feedback.textContent = check ? step.lesson.check.sentence.replace("___",card.word.lemma) : card.example;
   document.getElementById("cardLevelBadge").textContent = correct ? "정답" : "정답 확인";
   DOM.mainBtn.textContent = next.finished ? "결과 보기" : "계속하기";

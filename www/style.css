@@ -2843,12 +2843,12 @@ body.native-shell-enabled.study-phase-answer .answer-reading-text {
     color: #6e6e73;
 }
 
-body.native-shell-enabled.study-phase-answer .answer-actions {
+body.native-shell-enabled.study-session-active .answer-actions {
     gap: 10px;
     margin-top: 22px;
 }
 
-body.native-shell-enabled.study-phase-answer .answer-actions .icon-btn {
+body.native-shell-enabled.study-session-active .answer-actions .icon-btn {
     width: 40px;
     height: 40px;
     padding: 0;
@@ -2860,20 +2860,20 @@ body.native-shell-enabled.study-phase-answer .answer-actions .icon-btn {
     justify-content: center;
 }
 
-body.native-shell-enabled.study-phase-answer .answer-actions .icon-btn.info-icon {
+body.native-shell-enabled.study-session-active .answer-actions .icon-btn.info-icon {
     border-color: var(--color-secondary);
     background: rgba(41, 98, 255, 0.07);
     color: var(--color-secondary);
 }
 
-body.native-shell-enabled.study-phase-answer .answer-actions .icon-btn.bookmark-btn,
-body.native-shell-enabled.study-phase-answer .answer-actions .icon-btn.speaker-icon {
+body.native-shell-enabled.study-session-active .answer-actions .icon-btn.bookmark-btn,
+body.native-shell-enabled.study-session-active .answer-actions .icon-btn.speaker-icon {
     border-color: var(--color-primary);
     background: rgba(0, 200, 83, 0.07);
     color: var(--color-primary);
 }
 
-body.native-shell-enabled.study-phase-answer .answer-actions .icon-btn + .icon-btn {
+body.native-shell-enabled.study-session-active .answer-actions .icon-btn + .icon-btn {
     margin-left: 0;
 }
 

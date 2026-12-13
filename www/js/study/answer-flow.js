@@ -1,6 +1,4 @@
-function renderAnswerWithSpeaker(studyText, meaningText, word) {
-  const stats = getWordStatsById(String(word.id));
-
+function renderAnswerWithSpeaker(studyText, meaningText, word, mode = SETTINGS.mode) {
   // 기본값: 타이핑/카피용
   //  - 큰 글자: 학습 언어
   //  - 작은 글자: 뜻(UI 언어)
@@ -9,7 +7,7 @@ function renderAnswerWithSpeaker(studyText, meaningText, word) {
 
   // 🔹 카드 모드일 때만 순서 반전
   //  - 뒷면에서는 "뜻을 크게", "학습 언어를 작게"
-  if (SETTINGS.mode === "card") {
+  if (mode === "card") {
     mainText = meaningText || "";
     smallMeaning = studyText || "";
   }
@@ -27,7 +25,7 @@ function renderAnswerWithSpeaker(studyText, meaningText, word) {
     "</span>" +
     "</div>";
   const answerSubHtml =
-    SETTINGS.mode === "card"
+    mode === "card"
       ? meaningLineHtml + readingLineHtml
       : readingLineHtml + meaningLineHtml;
 
@@ -35,14 +33,7 @@ function renderAnswerWithSpeaker(studyText, meaningText, word) {
     '<span class="answer-text answer-main">' +
     escapeHtml(mainText) +
     "</span>" +
-    answerSubHtml +
-    '<div class="answer-line answer-actions">' +
-    '<button class="icon-btn speaker-icon" id="speakerBtn" type="button" aria-label="발음 듣기"></button>' +
-    '<button class="icon-btn info-icon" id="detailBtn" type="button" aria-label="자세히 보기">i</button>' +
-    '<button class="icon-btn bookmark-btn" id="bookmarkToggle" type="button" aria-label="단어장에 추가">' +
-    (stats.bookmarked ? "★" : "☆") +
-    "</button>" +
-    "</div>";
+    answerSubHtml;
 
   // 힌트 영역 비우기
   if (DOM.hintDisplay) {
@@ -57,6 +48,21 @@ function renderAnswerWithSpeaker(studyText, meaningText, word) {
     DOM.answerInput.value = "";
     DOM.answerInput.disabled = true;
   }
+
+  appendAnswerActions(studyText, word);
+}
+
+function appendAnswerActions(studyText, word) {
+  const stats = getWordStatsById(String(word.id));
+  DOM.questionDisplay.insertAdjacentHTML("beforeend",
+    '<div class="answer-line answer-actions">' +
+    '<button class="icon-btn speaker-icon" id="speakerBtn" type="button" aria-label="발음 듣기"></button>' +
+    '<button class="icon-btn info-icon" id="detailBtn" type="button" aria-label="자세히 보기">i</button>' +
+    '<button class="icon-btn bookmark-btn" id="bookmarkToggle" type="button" aria-label="단어장에 추가">' +
+    (stats.bookmarked ? "★" : "☆") +
+    "</button>" +
+    "</div>"
+  );
 
   // 발음 버튼
   const btnSpeak = document.getElementById("speakerBtn");

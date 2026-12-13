@@ -29,6 +29,49 @@ function courseApp() {
   return app;
 }
 
+test("course answer actions use the current word without advancing or changing free study mode", () => {
+  const {run, DOM} = courseApp();
+  run(fs.readFileSync(path.join(ROOT, "www/js/core/utils.js"), "utf8"));
+  const buttons = {};
+  DOM.questionDisplay = {
+    insertAdjacentHTML(_, html) {
+      for (const [, id] of html.matchAll(/id="([^"]+)"/g)) {
+        buttons[id] = { addEventListener(type, listener) { this[type] = listener; } };
+      }
+    },
+  };
+  DOM.mainCard = { classList: { add() {} } };
+  DOM.answerInput = { blur() {} };
+  DOM.skipBtn = { style: {} };
+  DOM.feedback = {};
+  DOM.mainBtn = {};
+  run(`
+    let spoken, detail;
+    function speakStudyText(text) { spoken = text; }
+    function openWordDetail(word) { detail = word; }
+    function updateTtsUiState() {}
+    function setPhase(phase) { APP_STATE.phase = phase; }
+    SETTINGS.mode = "card";
+    APP_STATE.courseRun = run;
+    APP_STATE.phase = "QUESTION";
+  `);
+  run("document").getElementById = id => id === "cardLevelBadge" ? {} : buttons[id];
+  run('confirmCourseStep("Hallo")');
+  assert.match(DOM.questionDisplay.innerHTML, /answer-main">Hallo</);
+  const saved = run("run.raw");
+  buttons.speakerBtn.click();
+  buttons.detailBtn.click();
+  buttons.bookmarkToggle.click();
+  assert.equal(run("spoken"), "Hallo");
+  assert.equal(run("detail === word"), true);
+  assert.equal(run("getWordStatsById(id).bookmarked"), true);
+  buttons.bookmarkToggle.click();
+  assert.equal(run("getWordStatsById(id).bookmarked"), false);
+  assert.equal(run("readCourseRun().raw"), saved);
+  assert.equal(run("APP_STATE.phase"), "ANSWER");
+  assert.equal(run("SETTINGS.mode"), "card");
+});
+
 test("course first attempts share SRS, daily counts and mistakes without grading remedial actions", () => {
   const {run} = courseApp();
   assert.equal(run("submit(false)"), true);
