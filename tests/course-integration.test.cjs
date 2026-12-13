@@ -46,6 +46,30 @@ test("course first attempts share SRS, daily counts and mistakes without grading
   assert.equal(run("coursePanels(run,false,true,false).cards[1].rows.length"), 1);
 });
 
+test("reopening a lesson keeps assisted words out of first-try scores and next-day retention", () => {
+  const {run, storage} = courseApp();
+  // Reveal Hallo, copy it, answer nine words, retry Hallo and finish the sentence.
+  run("submit(false); for (let i = 0; i < 12; i++) submit(true)");
+  const saved = storage.snapshot();
+  const result = run("coursePanels(readCourseRun(), false, true, false).cards");
+  assert.equal(result[0].rows[0][1], "9 / 10개");
+  assert.deepEqual(Array.from(result[1].rows, row => row[0]), ["Hallo"]);
+  assert.match(result[2].detail, /^복습 10개/);
+  const growth = () => Object.fromEntries(run("coursePanels(readCourseRun(), true, false, false).cards[1].rows"));
+  assert.deepEqual(growth(), {
+    "기억 정착": "0개", "회상 가능": "9개", "학습 중": "1개", "미학습": "90개",
+    "최근 7일 첫 시도 정답률": "90%",
+  });
+  assert.deepEqual(storage.snapshot(), saved);
+
+  run("const tomorrow = run.today + 1; nowDay = () => tomorrow; run = readCourseRun()");
+  assert.equal(run("run.session.review.length"), 10);
+  assert.equal(run("run.session.review[0]"), run("id"));
+  run("for (let i = 0; i < 10; i++) submit(true)");
+  assert.equal(growth()["기억 정착"], "9개");
+  assert.equal(growth()["회상 가능"], "1개");
+});
+
 test("free study settings and an already reviewed word survive a same-day course success", () => {
   const {run} = courseApp();
   run('saveWordState({id,level:4,lastReviewed:nowDay(),nextDue:nowDay()+7,isNew:false}); submit(true)');

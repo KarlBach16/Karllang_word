@@ -15,6 +15,7 @@ struct NativeChromeState {
 }
 
 class MainViewController: CAPBridgeViewController, UITabBarDelegate {
+    private let nativeBackdrop = UIView()
     private let nativeHeader = UIView()
     private let nativeHeaderTitle = UILabel()
     private let nativeHeaderSeparator = UIView()
@@ -63,6 +64,13 @@ class MainViewController: CAPBridgeViewController, UITabBarDelegate {
     private func installNativeShellIfNeeded() {
         guard !nativeShellInstalled else { return }
         nativeShellInstalled = true
+
+        // Capacitor uses the WKWebView as our root view. Cover the web content
+        // through the safe areas behind the floating tab bar on native screens.
+        nativeBackdrop.translatesAutoresizingMaskIntoConstraints = false
+        nativeBackdrop.backgroundColor = KarlNativeDesign.Color.appBackground
+        nativeBackdrop.isHidden = true
+        view.addSubview(nativeBackdrop)
 
         nativeHeader.translatesAutoresizingMaskIntoConstraints = false
         nativeHeader.backgroundColor = .systemBackground
@@ -154,6 +162,11 @@ class MainViewController: CAPBridgeViewController, UITabBarDelegate {
         )
 
         NSLayoutConstraint.activate([
+            nativeBackdrop.topAnchor.constraint(equalTo: view.topAnchor),
+            nativeBackdrop.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            nativeBackdrop.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            nativeBackdrop.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+
             nativeHeader.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
             nativeHeader.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             nativeHeader.trailingAnchor.constraint(equalTo: view.trailingAnchor),
@@ -240,7 +253,11 @@ class MainViewController: CAPBridgeViewController, UITabBarDelegate {
         nativeTrainingController.view.isHidden = !showNativeTraining
         nativeStudyController.apply(payload: state.study)
         nativeStudyController.view.isHidden = !showNativeStudy
-        if showNativeSettings || showNativeHome || showNativeWords || showNativeTraining || showNativeStudy {
+        let hasNativeContent = showNativeSettings || showNativeHome || showNativeWords || showNativeTraining || showNativeStudy
+        nativeBackdrop.isHidden = !hasNativeContent
+        webView?.scrollView.accessibilityElementsHidden = hasNativeContent
+        if hasNativeContent {
+            view.bringSubviewToFront(nativeBackdrop)
             if showNativeSettings { view.bringSubviewToFront(nativeSettingsController.view) }
             if showNativeHome { view.bringSubviewToFront(nativeHomeController.view) }
             if showNativeWords { view.bringSubviewToFront(nativeWordsController.view) }
