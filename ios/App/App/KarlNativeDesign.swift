@@ -119,3 +119,74 @@ enum KarlNativeDesign {
         }, for: [.touchUpInside, .touchUpOutside, .touchCancel, .touchDragExit])
     }
 }
+
+extension KarlNativeDesign {
+    // The web engine determines eligibility, order, progress and available actions.
+    @discardableResult
+    static func appendCourse(_ payload: [String: Any]?, to stack: UIStackView,
+                             action: ((String, String?) -> Void)?) -> Bool {
+        guard let payload else { return false }
+        if let tabs = payload["tabs"] as? [String], tabs.count == 2 {
+            let control = UISegmentedControl(items: tabs)
+            control.selectedSegmentIndex = payload["selected"] as? Int ?? 0
+            control.addAction(UIAction { [weak control] _ in
+                action?(control?.selectedSegmentIndex == 1 ? "course_free" : "course_guided", nil)
+            }, for: .valueChanged)
+            stack.addArrangedSubview(control)
+        }
+        func label(_ text: String, size: CGFloat, weight: UIFont.Weight, color: UIColor) -> UILabel {
+            let label = UILabel()
+            label.text = text
+            label.font = .systemFont(ofSize: size, weight: weight)
+            label.textColor = color
+            label.numberOfLines = 0
+            return label
+        }
+        let cards = payload["cards"] as? [[String: Any]] ?? []
+        for card in cards {
+            let content = UIStackView()
+            content.axis = .vertical
+            content.spacing = 12
+            content.backgroundColor = .systemBackground
+            content.layer.cornerRadius = Layout.cardRadius
+            content.layer.cornerCurve = .continuous
+            content.isLayoutMarginsRelativeArrangement = true
+            let inset = Layout.cardInset
+            content.directionalLayoutMargins = NSDirectionalEdgeInsets(top: inset, leading: inset, bottom: inset, trailing: inset)
+            if let caption = card["caption"] as? String {
+                content.addArrangedSubview(label(caption, size: 15, weight: .semibold, color: Color.blue))
+            }
+            content.addArrangedSubview(label(card["title"] as? String ?? "", size: 20, weight: .bold, color: .label))
+            if let detail = card["detail"] as? String {
+                content.addArrangedSubview(label(detail, size: 15, weight: .regular, color: .secondaryLabel))
+            }
+            if let fraction = card["progress"] as? NSNumber {
+                let bar = UIProgressView(progressViewStyle: .default)
+                bar.progressTintColor = Color.green
+                bar.progress = fraction.floatValue
+                content.addArrangedSubview(bar)
+            }
+            for row in card["rows"] as? [[String]] ?? [] where row.count == 2 {
+                let title = label(row[0], size: 16, weight: .medium, color: .label)
+                let value = label(row[1], size: 15, weight: .semibold, color: Color.blue)
+                value.textAlignment = .right
+                value.setContentHuggingPriority(.required, for: .horizontal)
+                value.setContentCompressionResistancePriority(UILayoutPriority(751), for: .horizontal)
+                let line = UIStackView(arrangedSubviews: [title, value])
+                line.spacing = 10
+                line.alignment = .center
+                value.widthAnchor.constraint(lessThanOrEqualTo: line.widthAnchor, multiplier: 0.6).isActive = true
+                content.addArrangedSubview(line)
+            }
+            if let name = card["action"] as? String, let text = card["button"] as? String {
+                let button = UIButton(configuration: filledActionConfiguration(title: text, color: Color.green))
+                configureActionTitle(button)
+                button.heightAnchor.constraint(greaterThanOrEqualToConstant: Layout.actionHeight).isActive = true
+                button.addAction(UIAction { _ in action?(name, nil) }, for: .touchUpInside)
+                content.addArrangedSubview(button)
+            }
+            stack.addArrangedSubview(content)
+        }
+        return !cards.isEmpty
+    }
+}

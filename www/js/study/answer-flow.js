@@ -585,6 +585,7 @@ function advanceTrainingStep() {
 }
 
 function handleConfirm() {
+  if (APP_STATE.courseRun) return confirmCourseStep(DOM.answerInput.value);
   // 🔹 깜지(훈련소 cram) 모드는 여기서 전부 처리하고 나머지 로직은 건너뜀
   if (TRAINING_MODE_ACTIVE && TRAINING_MODE_KIND === "cram") {
     handleCramSubmit();
@@ -714,6 +715,7 @@ function handleConfirm() {
 }
 
 function handleSkip() {
+  if (APP_STATE.courseRun) return confirmCourseStep(null);
   if (APP_STATE.phase !== "QUESTION") return;
   if (SETTINGS.mode !== "typing") return;
 
@@ -756,20 +758,8 @@ function recordSessionResult(item, rating) {
   }
 }
 
-/**
- * 난이도 평가 버튼 클릭
- */
-function handleRating(rating) {
-  if (APP_STATE.phase !== "ANSWER") return;
-
-  const item = APP_STATE.currentCard;
-  if (!item || item !== APP_STATE.queue[0] || !["hard", "normal", "easy"].includes(rating)) return;
-  if (TRAINING_MODE_ACTIVE || WRONG_PRACTICE_ACTIVE) return;
-  if (isRatingRestricted(item, rating)) {
-    updateRatingButtonsForHint(item);
-    return;
-  }
-
+// Called inside the same write journal for free study and course first attempts.
+function persistStudyRating(item, rating) {
   const today = nowDay();
   const previous = getWordState(item.word);
   const failed = item._sessionAnswerCorrect === false || item._typingAnswerRevealed;
@@ -785,22 +775,34 @@ function handleRating(rating) {
     nextDue = today + (recall ? SRS_INTERVALS[level] : 1);
   }
 
-  const saved = commitStudyWrites(() => {
-    saveWordState({ id: item.word.id, level, lastReviewed: today, nextDue, isNew: false });
-    const stats = getStats();
-    stats.totalReviewed++;
-    if (item.isNew) stats.newLearned++;
-    saveStats(stats);
-    setWordStatsById(String(item.word.id), (s) => ({
-      ...s,
-      wrongAttempts: (s.wrongAttempts || 0) + (failed ? 1 : 0),
-      lastWrongAt: failed ? Date.now() : s.lastWrongAt || 0,
-      hardCount: (s.hardCount || 0) + (rating === "hard" ? 1 : 0),
-      lastHardAt: rating === "hard" ? Date.now() : s.lastHardAt || 0,
-      level,
-    }));
-    recordDailyRating(item, rating);
-  });
+  saveWordState({ id: item.word.id, level, lastReviewed: today, nextDue, isNew: false });
+  const stats = getStats();
+  stats.totalReviewed++;
+  if (item.isNew) stats.newLearned++;
+  saveStats(stats);
+  setWordStatsById(String(item.word.id), (s) => ({
+    ...s,
+    wrongAttempts: (s.wrongAttempts || 0) + (failed ? 1 : 0),
+    lastWrongAt: failed ? Date.now() : s.lastWrongAt || 0,
+    hardCount: (s.hardCount || 0) + (rating === "hard" ? 1 : 0),
+    lastHardAt: rating === "hard" ? Date.now() : s.lastHardAt || 0,
+    level,
+  }));
+  recordDailyRating(item, rating);
+}
+
+function handleRating(rating) {
+  if (APP_STATE.phase !== "ANSWER") return;
+
+  const item = APP_STATE.currentCard;
+  if (!item || item !== APP_STATE.queue[0] || !["hard", "normal", "easy"].includes(rating)) return;
+  if (TRAINING_MODE_ACTIVE || WRONG_PRACTICE_ACTIVE) return;
+  if (isRatingRestricted(item, rating)) {
+    updateRatingButtonsForHint(item);
+    return;
+  }
+
+  const saved = commitStudyWrites(() => persistStudyRating(item, rating));
   if (!saved) {
     showStudySaveError();
     return;

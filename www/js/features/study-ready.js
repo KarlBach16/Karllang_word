@@ -1,6 +1,7 @@
 // Study ready-state and start-screen reset helpers.
 
 function updateStudyStartSummary() {
+  if (typeof renderCoursePanels === "function") renderCoursePanels();
   if (APP_STATE.phase === "READY") {
     if (DOM.feedback) DOM.feedback.textContent = "";
     if (DOM.questionDisplay) {
@@ -54,6 +55,7 @@ function clearStudyCardForReady() {
 }
 
 function showReadyState() {
+  APP_STATE.courseRun = null;
   cancelQuestionTransition();
   if (TRAINING_MODE_ACTIVE) resetTrainingState();
   setPhase("READY");

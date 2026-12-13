@@ -2,6 +2,8 @@
 
 const STORAGE_KEYS = {
   SETTINGS: "karllang_settings_v3",
+  COURSE_DE_A1: "karllang_course_de_a1_v1",
+  STUDY_PATH: "karllang_study_path_v1",
   SRS_PREFIX: "karllang_word_", // 여기는 그대로 두고
   STATS: "karllang_stats_v4", // ✅ 언어별 통계용 새 버전
   WORD_STATS: "karllang_word_stats_v4", // ✅ 언어별 북마크/틀린단어용 새 버전
@@ -19,6 +21,8 @@ function getCurrentStudyLang() {
 const APP_STATE = {
   phase: "READY", // READY, QUESTION, ANSWER, FINISHED
   currentCard: null,
+  courseRun: null,
+  coursePanels: null,
   queue: [],
   completed: 0,
   totalTarget: 0,

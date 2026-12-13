@@ -1,0 +1,20 @@
+#courseStudy[hidden], #courseHome[hidden], #coursePause[hidden],
+#studyView.course-layout > :not(#courseStudy) { display:none !important }
+#courseStudy, #courseHome { display:grid; gap:14px; margin-bottom:14px }
+.course-tabs { display:flex; padding:3px; background:#eeeef0; border-radius:12px }
+.course-tabs button { flex:1; min-height:40px; border:0; border-radius:10px; background:none; color:var(--color-text-dark); font:inherit; font-weight:600 }
+.course-tabs [aria-pressed=true] { background:white; box-shadow:0 1px 4px #0002; color:var(--color-secondary) }
+.course-panel { display:grid; gap:12px; background:white; padding:18px; border-radius:14px; border:1px solid #ededee; word-break:keep-all; overflow-wrap:anywhere }
+.course-panel h2 { font-size:20px; margin:0 }
+.course-panel small { color:var(--color-secondary); font-size:15px; font-weight:600 }
+.course-panel p { color:var(--color-neutral-medium); font-size:15px; margin:0; white-space:pre-line; line-height:1.45 }
+.course-panel progress { width:100%; height:10px; accent-color:var(--color-primary) }
+.course-panel .btn { min-height:48px; font-size:17px; box-shadow:none }
+.course-row { display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:16px }
+.course-row + .course-row { padding-top:12px; border-top:1px solid #eee }
+.course-row b { color:var(--color-secondary); text-align:right; font-size:15px; flex-shrink:0; max-width:60% }
+#coursePause { display:block; margin:8px auto; color:var(--color-secondary); background:none; border:none; font-size:16px; padding:12px; font-weight:600 }
+.course-panel progress { appearance:none; border:none; border-radius:5px; background:#e5e5ea; overflow:hidden }
+.course-panel progress::-webkit-progress-bar { background:#e5e5ea }
+.course-panel progress::-webkit-progress-value { background:var(--color-primary) }
+body:not(.native-shell-enabled) #courseStudy { margin-top:14px }

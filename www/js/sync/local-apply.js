@@ -195,7 +195,7 @@ function restoreStudyWrites(previous) {
   if (!Array.isArray(previous) || !previous.length || !previous.every(pair =>
     Array.isArray(pair) && pair.length === 2 && typeof pair[0] === "string" &&
     (pair[0].startsWith(STORAGE_KEYS.SRS_PREFIX) ||
-      [STORAGE_KEYS.DAILY_SUMMARY, STORAGE_KEYS.STATS, STORAGE_KEYS.ATTENDANCE].includes(pair[0])) &&
+      [STORAGE_KEYS.DAILY_SUMMARY, STORAGE_KEYS.STATS, STORAGE_KEYS.ATTENDANCE, STORAGE_KEYS.COURSE_DE_A1].includes(pair[0])) &&
     (pair[1] === null || typeof pair[1] === "string"))) return false;
   // Release space from new keys before restoring old values.
   previous.sort((a, b) => Number(a[1] !== null) - Number(b[1] !== null));

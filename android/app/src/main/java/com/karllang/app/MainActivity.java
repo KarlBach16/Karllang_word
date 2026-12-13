@@ -9,7 +9,10 @@ import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import androidx.core.content.ContextCompat;
+import android.content.res.ColorStateList;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.PluginHandle;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
@@ -41,11 +44,15 @@ public class MainActivity extends BridgeActivity {
     }
 
     public int nativeChromeTopInsetDp() {
-        return nativeHeader != null && nativeHeader.getVisibility() == View.VISIBLE ? 56 : 0;
+        int top = nativeChromeRoot == null ? 0 : nativeChromeRoot.getPaddingTop();
+        return Math.round(top / getResources().getDisplayMetrics().density)
+            + (nativeHeader != null && nativeHeader.getVisibility() == View.VISIBLE ? 56 : 0);
     }
 
     public int nativeChromeBottomInsetDp() {
-        return nativeBottomNavigation != null && nativeBottomNavigation.getVisibility() == View.VISIBLE ? 80 : 0;
+        int bottom = nativeChromeRoot == null ? 0 : nativeChromeRoot.getPaddingBottom();
+        return Math.round(bottom / getResources().getDisplayMetrics().density)
+            + (nativeBottomNavigation != null && nativeBottomNavigation.getVisibility() == View.VISIBLE ? 80 : 0);
     }
 
     public void applyNativeChrome(NativeChromeState state) {
@@ -99,6 +106,16 @@ public class MainActivity extends BridgeActivity {
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.MATCH_PARENT
         ));
+        // API 35+ lays out the app behind the system bars. Apply these insets
+        // once in the native overlay, independent of the WebView and its IME.
+        if (Build.VERSION.SDK_INT >= 35) {
+            ViewCompat.setOnApplyWindowInsetsListener(nativeChromeRoot, (view, insets) -> {
+                Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() |
+                    WindowInsetsCompat.Type.displayCutout());
+                view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                return WindowInsetsCompat.CONSUMED;
+            });
+        }
         contentRoot.addView(nativeChromeRoot);
 
         nativeHeader = new LinearLayout(this);
@@ -125,8 +142,13 @@ public class MainActivity extends BridgeActivity {
 
         nativeBottomNavigation = new BottomNavigationView(this);
         nativeBottomNavigation.setBackgroundColor(Color.WHITE);
-        nativeBottomNavigation.setItemIconTintList(ContextCompat.getColorStateList(this, android.R.color.tab_indicator_text));
-        nativeBottomNavigation.setItemTextColor(ContextCompat.getColorStateList(this, android.R.color.tab_indicator_text));
+        ColorStateList tabColors = new ColorStateList(
+            new int[][] { new int[] { android.R.attr.state_checked }, new int[] {} },
+            new int[] { KarlNativeDesign.BLUE, KarlNativeDesign.SECONDARY_LABEL }
+        );
+        nativeBottomNavigation.setItemActiveIndicatorEnabled(false);
+        nativeBottomNavigation.setItemIconTintList(tabColors);
+        nativeBottomNavigation.setItemTextColor(tabColors);
         nativeBottomNavigation.setLabelVisibilityMode(BottomNavigationView.LABEL_VISIBILITY_LABELED);
         nativeBottomNavigation.setElevation(dp(8));
         nativeBottomNavigation.setVisibility(View.GONE);
@@ -154,7 +176,7 @@ public class MainActivity extends BridgeActivity {
         settingsParams.topMargin = dp(56);
         settingsParams.bottomMargin = dp(80);
         nativeChromeRoot.addView(nativeSettingsView, settingsParams);
-        nativeHomeView = new NativeHomeView(this);
+        nativeHomeView = new NativeHomeView(this, this::requestNativeStudyAction);
         nativeHomeView.setVisibility(View.GONE);
         FrameLayout.LayoutParams homeParams = new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
@@ -215,7 +237,11 @@ public class MainActivity extends BridgeActivity {
             case "study":
             default: id = 1; break;
         }
-        nativeBottomNavigation.setSelectedItemId(id);
+        // Reflect the WebView's route without dispatching another navigation.
+        // setSelectedItemId also invokes the user-tap listener and resets Study.
+        if (nativeBottomNavigation.getSelectedItemId() != id) {
+            nativeBottomNavigation.getMenu().findItem(id).setChecked(true);
+        }
     }
 
     private String nativeViewNameFor(int itemId) {

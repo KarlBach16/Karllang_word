@@ -12,6 +12,10 @@ import android.graphics.drawable.RippleDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.TextView;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 final class KarlNativeDesign {
     static final int APP_BACKGROUND = Color.rgb(247, 247, 248);
@@ -88,6 +92,91 @@ final class KarlNativeDesign {
         button.setMinimumHeight(dp(context, compact ? COMPACT_ACTION_HEIGHT : ACTION_HEIGHT));
         configurePressFeedback(button, compact ? 24 : 27);
         return button;
+    }
+
+    // Render the same course snapshot in Home and Study. All navigation and
+    // scoring still go through the existing study action bridge.
+    static boolean appendCourse(LinearLayout parent, JSONObject course, NativeStudyView.ActionListener listener) {
+        if (course == null) return false;
+        Context context = parent.getContext();
+        JSONArray tabs = course.optJSONArray("tabs");
+        if (tabs != null && tabs.length() == 2) {
+            LinearLayout bar = new LinearLayout(context);
+            bar.setBackground(rounded(context, Color.rgb(235, 235, 240), 12));
+            int pad = dp(context, 3);
+            bar.setPadding(pad, pad, pad, pad);
+            for (int i = 0; i < 2; i++) {
+                boolean selected = i == course.optInt("selected");
+                TextView tab = text(context, tabs.optString(i), 16, selected ? BLUE : LABEL);
+                tab.setGravity(Gravity.CENTER);
+                tab.setSelected(selected);
+                tab.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+                if (selected) tab.setBackground(rounded(context, Color.WHITE, 10));
+                String action = i == 0 ? "course_guided" : "course_free";
+                tab.setOnClickListener(v -> listener.onAction(action, null));
+                bar.addView(tab, new LinearLayout.LayoutParams(0, dp(context, 44), 1));
+            }
+            addCourseBlock(parent, bar);
+        }
+        JSONArray cards = course.optJSONArray("cards");
+        if (cards == null || cards.length() == 0) return false;
+        for (int i = 0; i < cards.length(); i++) {
+            JSONObject data = cards.optJSONObject(i);
+            if (data == null) continue;
+            LinearLayout card = new LinearLayout(context);
+            card.setOrientation(LinearLayout.VERTICAL);
+            int inset = dp(context, CARD_INSET);
+            card.setPadding(inset, inset, inset, inset);
+            card.setBackground(rounded(context, CARD_BACKGROUND, CARD_RADIUS));
+            if (data.has("caption")) addCourseLine(card, text(context, data.optString("caption"), 15, BLUE));
+            TextView title = text(context, data.optString("title"), 20, LABEL);
+            title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            addCourseLine(card, title);
+            if (data.has("detail")) addCourseLine(card, text(context, data.optString("detail"), 15, SECONDARY_LABEL));
+            if (data.has("progress")) {
+                ProgressBar bar = new ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal);
+                bar.setProgressTintList(ColorStateList.valueOf(GREEN));
+                bar.setProgress((int) Math.round(100 * data.optDouble("progress", 0)));
+                addCourseLine(card, bar);
+            }
+            JSONArray rows = data.optJSONArray("rows");
+            for (int j = 0; rows != null && j < rows.length(); j++) {
+                JSONArray row = rows.optJSONArray(j);
+                if (row == null || row.length() != 2) continue;
+                LinearLayout line = new LinearLayout(context);
+                line.setGravity(Gravity.CENTER_VERTICAL);
+                TextView name = text(context, row.optString(0), 16, LABEL);
+                name.setPadding(0, 0, dp(context, 10), 0);
+                line.addView(name, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+                TextView value = text(context, row.optString(1), 15, BLUE);
+                value.setMaxEms(10);
+                value.setGravity(Gravity.END);
+                value.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+                line.addView(value);
+                addCourseLine(card, line);
+            }
+            if (data.has("action")) {
+                TextView button = actionButton(context, data.optString("button"), GREEN, Color.WHITE, false, false);
+                button.setOnClickListener(v -> listener.onAction(data.optString("action"), null));
+                addCourseLine(card, button);
+            }
+            addCourseBlock(parent, card);
+        }
+        return true;
+    }
+
+    private static void addCourseBlock(LinearLayout parent, View child) {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        params.bottomMargin = dp(parent.getContext(), SCREEN_SPACING);
+        parent.addView(child, params);
+    }
+
+    private static void addCourseLine(LinearLayout card, View child) {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        if (card.getChildCount() > 0) params.topMargin = dp(card.getContext(), 12);
+        card.addView(child, params);
     }
 
     static void configurePressFeedback(View view, int radius) {

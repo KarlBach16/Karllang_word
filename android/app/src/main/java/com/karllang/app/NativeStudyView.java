@@ -46,6 +46,7 @@ final class NativeStudyView extends ScrollView {
 
     private void rebuild() {
         content.removeAllViews();
+        if (KarlNativeDesign.appendCourse(content, payload.optJSONObject("course"), actionListener)) return;
         if (payload.optBoolean("finished", false)) {
             buildFinished();
         } else {

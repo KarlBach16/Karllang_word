@@ -88,6 +88,7 @@ function goToStudyFromNav() {
 }
 
 function showView(view) {
+  if (view !== "study" && APP_STATE.courseRun) showReadyState();
   const prevView = APP_STATE.currentView; // 🔹 이전 뷰 기억
   const targetView = view;
   APP_STATE.currentView = targetView;
@@ -182,6 +183,7 @@ function showView(view) {
     }
   }
 
+  if (typeof renderCoursePanels === "function") renderCoursePanels();
   if (typeof scheduleNativeChromeUpdate === "function") {
     scheduleNativeChromeUpdate();
   }

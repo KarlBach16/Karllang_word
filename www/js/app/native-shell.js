@@ -152,6 +152,8 @@ function setupAndroidBackHandler() {
 }
 
 function refreshViewOnResume() {
+  if (APP_STATE.courseRun && !courseRunCurrent(APP_STATE.courseRun)) showReadyState();
+  else if (typeof renderCoursePanels === "function") renderCoursePanels();
   syncAppViewportHeight();
   updateKeyboardModeChrome();
   scheduleNativeChromeUpdate({ force: true });

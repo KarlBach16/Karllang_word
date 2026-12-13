@@ -15,6 +15,7 @@
     <title>KarlLang - Type it. Remember it.</title>
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="answer-input.css" />
+    <link rel="stylesheet" href="course.css" />
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" sizes="180x180" href="icon.png" />
     <meta name="theme-color" content="#ffffff">
@@ -104,6 +105,7 @@
         <main class="app-main">
             <!-- 학습 화면 -->
 <section id="studyView" class="view view-section">
+    <div id="courseStudy" hidden></div>
     <div id="progressBarContainer" class="progress-bar-container">
         <div id="progressBar" class="progress-bar"></div>
     </div>
@@ -157,6 +159,7 @@
         </div>
     </article>
 
+    <button type="button" id="coursePause" hidden>저장하고 나가기</button>
     <div class="user-settings-grid study-settings-grid">
         <!-- 1) 학습 모드 (순서: 카드 → 따라쓰기 → 타이핑) -->
         <div class="control-group">
@@ -259,6 +262,7 @@
             <section id="userView" class="view view-section" style="display:none;">
                 <h2 class="view-title">홈</h2>
 
+                <div id="courseHome" hidden></div>
                 <section id="attendanceCard" class="attendance-card">
                     <div class="attendance-header">
                         <h3 id="attendanceTitle" class="attendance-title">출석</h3>
@@ -799,6 +803,10 @@
 
 <!-- 메인 앱 로직 -->
 <script src="script.js"></script>
+<script src="js/course/de-a1.js"></script>
+<script src="js/course/engine.js"></script>
+<script src="js/course/session.js"></script>
+<script src="js/course/panels.js"></script>
 <script src="js/app/events.js"></script>
 <script src="js/app/app-init.js"></script>
 </body>

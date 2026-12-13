@@ -121,8 +121,11 @@ function answerCourseStep(course, session, input) {
   const card = course.cards.get(step.id);
   const expected = step.kind === "check" ? card.word.lemma : card.target;
   const correct = input !== null && matchesCourseAnswer(input, expected);
-  const next = structuredClone(session);
-  const attempt = next.attempts[step.id];
+  // Only the selected attempt changes. Keep the saved snapshot immutable
+  // without requiring structuredClone in older mobile WebViews.
+  const next = { ...session, attempts: { ...session.attempts } };
+  const attempt = { ...session.attempts[step.id] };
+  if (step.kind !== "check") next.attempts[step.id] = attempt;
   if (step.kind === "recall") {
     next.attempts[step.id] = { correct, stage: correct ? "done" : "copy" };
   } else if (step.kind === "check") {

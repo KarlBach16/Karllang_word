@@ -4,6 +4,7 @@ let APP_LAYOUT_VIEWPORT_HEIGHT = 0;
 
 function setPhase(phase) {
   APP_STATE.phase = phase;
+  if (phase !== "READY" && typeof renderCoursePanels === "function") renderCoursePanels();
   ["READY", "QUESTION", "ANSWER", "FINISHED"].forEach((name) => {
     document.body.classList.toggle(
       `study-phase-${name.toLowerCase()}`,
@@ -24,7 +25,7 @@ function isKeyboardStudyPhase() {
   return (
     (APP_STATE.currentView === "study" &&
       APP_STATE.phase === "QUESTION" &&
-      (SETTINGS.mode === "typing" ||
+      (APP_STATE.courseRun || SETTINGS.mode === "typing" ||
         SETTINGS.mode === "copy" ||
         TRAINING_MODE_KIND === "cram")) ||
     (APP_STATE.currentView === "search" &&

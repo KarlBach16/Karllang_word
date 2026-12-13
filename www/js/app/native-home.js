@@ -20,6 +20,7 @@ function getNativeHomePayload() {
   });
 
   return {
+    course: APP_STATE.currentView === "user" ? APP_STATE.coursePanels : null,
     attendance: {
       title: DOM.attendanceTitle?.textContent?.trim() || "Attendance",
       days: attendanceDays,

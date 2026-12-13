@@ -160,7 +160,7 @@ function attachEvents() {
       },
       onEnter() {
         if (APP_STATE.phase === "QUESTION" &&
-            (TRAINING_MODE_KIND === "cram" || SETTINGS.mode === "typing" || SETTINGS.mode === "copy")) {
+            (APP_STATE.courseRun || TRAINING_MODE_KIND === "cram" || SETTINGS.mode === "typing" || SETTINGS.mode === "copy")) {
           handleConfirm();
         }
       },

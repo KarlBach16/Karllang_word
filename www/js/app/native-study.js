@@ -91,12 +91,14 @@ function getNativeStudyFinishedPayload() {
 
 function getNativeStudyPayload() {
   const startState = getNativeStudyButtonState(DOM.mainBtn);
+  const course = APP_STATE.currentView === "study" ? APP_STATE.coursePanels : null;
   return {
     ready:
       APP_STATE.currentView === "study" &&
       APP_STATE.phase === "READY" &&
       !TRAINING_MODE_ACTIVE,
     ...getNativeStudyFinishedPayload(),
+    course,
     feedback: DOM.feedback?.textContent?.trim() || "",
     feedbackTone: DOM.feedback?.textContent?.trim() ? "warning" : "default",
     prompt: DOM.questionDisplay?.textContent?.trim() || "",
@@ -141,6 +143,8 @@ function dispatchNativeStudyAction(detail = {}) {
     select.dispatchEvent(new Event("change", { bubbles: true }));
   };
 
+  if (action?.startsWith("course_")) return courseAction(action);
+  if (APP_STATE.courseRun || (APP_STATE.currentView === "study" && APP_STATE.coursePanels?.cards.length)) return;
   if (action === "study_mode") change(DOM.modeSelect);
   else if (action === "study_goal") change(DOM.goalSelectTyping);
   else if (action === "study_category") change(DOM.newWordCategorySelect);

@@ -17,8 +17,11 @@ class NativeHomeView extends ScrollView {
     private final LinearLayout content;
     private JSONObject payload = new JSONObject();
 
-    NativeHomeView(Context context) {
+    private final NativeStudyView.ActionListener actionListener;
+
+    NativeHomeView(Context context, NativeStudyView.ActionListener listener) {
         super(context);
+        actionListener = listener;
         setFillViewport(true);
         setBackgroundColor(Color.rgb(247, 247, 248));
         content = new LinearLayout(context);
@@ -36,6 +39,7 @@ class NativeHomeView extends ScrollView {
 
     private void rebuild() {
         content.removeAllViews();
+        KarlNativeDesign.appendCourse(content, payload.optJSONObject("course"), actionListener);
         JSONObject attendance = payload.optJSONObject("attendance");
         JSONObject progress = payload.optJSONObject("progress");
         addAttendanceCard(attendance != null ? attendance : new JSONObject());

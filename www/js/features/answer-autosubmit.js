@@ -40,6 +40,7 @@ function bindAnswerInput(input, { getTarget, onAutoSubmit, onEnter }) {
 
 function getAutoSubmitTargetText() {
   if (APP_STATE.phase !== "QUESTION") return "";
+  if (APP_STATE.courseRun) return APP_STATE.courseRun.target;
 
   if (TRAINING_MODE_ACTIVE && TRAINING_MODE_KIND === "cram") {
     const word = (TRAINING_CRAM_WORDS || [])[TRAINING_CRAM_INDEX];

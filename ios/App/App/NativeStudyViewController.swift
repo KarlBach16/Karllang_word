@@ -44,6 +44,9 @@ final class NativeStudyViewController: UIViewController {
             stackView.removeArrangedSubview($0)
             $0.removeFromSuperview()
         }
+        if KarlNativeDesign.appendCourse(payload["course"] as? [String: Any], to: stackView, action: onAction) {
+            return
+        }
         if payload["finished"] as? Bool == true {
             buildFinishedScreen()
         } else {

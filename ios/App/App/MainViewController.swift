@@ -145,6 +145,7 @@ class MainViewController: CAPBridgeViewController, UITabBarDelegate {
         nativeStudyController.onAction = { [weak self] action, value in
             self?.nativeChromePlugin?.emitStudyAction(action: action, value: value)
         }
+        nativeHomeController.onAction = nativeStudyController.onAction
         view.addSubview(nativeStudyController.view)
         nativeStudyController.didMove(toParent: self)
 

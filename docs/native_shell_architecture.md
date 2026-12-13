@@ -1,6 +1,6 @@
 # KarlLang Native Shell Architecture
 
-Last updated: 2026-08-04
+Last updated: 2026-12-13
 
 ## 1. Current Decision
 
@@ -49,6 +49,8 @@ Native views receive a semantic snapshot of that state and render it. A native c
 The existing word-card subpages intentionally remain in the WebView. Native list/search code must not replace them without a separately approved redesign and parity review.
 
 Android training setup and the Study READY/FINISHED screens now use the same payload and action contract as iOS. Interactive study questions, Cram, review, and Word Drop remain WebView-owned on both platforms.
+
+For the Korean interface with German study, `home.course` and `study.course` carry optional cards from `www/js/course/panels.js`. The home view prepends these cards to attendance and CEFR progress. Study renders the course selector and uses its existing free study controls when the course card list is empty. Both screens send `course_guided`, `course_free`, `course_start` and `course_growth` through the study action bridge. Native code never calculates progress or writes the learning history.
 
 ## 4. Presentation Contract
 
@@ -241,6 +243,8 @@ KarlLang은 Capacitor 안에서 기존 HTML/CSS/JavaScript 앱을 계속 사용�
 | 공유 이미지·단어 상세 오버레이 | WebView | WebView |
 
 기존 단어 카드 하위 화면은 의도적으로 WebView에 유지한다. 별도의 디자인 승인과 대조 검수 없이 남아 있는 네이티브 목록·검색 코드를 활성화하면 안 된다.
+
+한국어 UI와 독일어 학습 조합에서 홈과 학습은 각각 `home.course`, `study.course`로 선택 탭과 카드 목록을 받는다. 홈은 출석과 CEFR 앞에 과정 카드를 추가한다. 학습 준비 화면은 과정 카드가 비어 있을 때 기존 자유 학습 설정을 표시한다. 두 화면은 기존 학습 브리지로 `course_guided`, `course_free`, `course_start`, `course_growth` 동작을 전달한다. 과정 편성, 채점, 저장은 JavaScript에서 처리한다.
 
 Android 훈련소 설정과 학습 READY/FINISHED 화면도 iOS와 같은 payload 및 action 계약을 사용한다. 학습 문제, 크램, 복습, Word Drop은 두 플랫폼 모두 계속 WebView가 담당한다.
 

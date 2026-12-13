@@ -6,7 +6,7 @@ const vm = require("node:vm");
 const root = path.resolve(__dirname, "..");
 const base = path.join(root, "pilot", "de-a1");
 const read = file => fs.readFileSync(path.resolve(base, file), "utf8");
-const syllabus = vm.runInNewContext(read("course.js") + "; DE_A1_PILOT");
+const syllabus = vm.runInNewContext(read("../../www/js/course/de-a1.js") + "; DE_A1_PILOT");
 const ids = new Set(syllabus.units.flatMap(u => u.lessons.flatMap(l => l.items.map(i => i.wordId))));
 function inline(file) {
   const script = read(file);

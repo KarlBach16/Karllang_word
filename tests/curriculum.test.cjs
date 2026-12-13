@@ -7,7 +7,7 @@ const { ROOT } = require("./helpers/app-context.cjs");
 
 const ctx = vm.createContext({ structuredClone });
 for (const file of ["www/data/de/words_de_a1.js", "www/js/study/word-text.js",
-  "pilot/de-a1/course.js", "pilot/engine.js", "pilot/report.js"]) {
+  "www/js/course/de-a1.js", "www/js/course/engine.js", "pilot/report.js"]) {
   vm.runInContext(fs.readFileSync(path.join(ROOT, file), "utf8"), ctx, { filename: file });
 }
 const { compileCourse, courseDay, courseStats, courseStep, courseMemory, planCourseDay, answerCourseStep } = ctx;
