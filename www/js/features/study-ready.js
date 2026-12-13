@@ -4,11 +4,6 @@ function updateStudyStartSummary() {
   if (typeof renderCoursePanels === "function") renderCoursePanels();
   if (APP_STATE.phase === "READY") {
     if (DOM.feedback) DOM.feedback.textContent = "";
-    if (DOM.questionDisplay) {
-      DOM.questionDisplay.textContent = hasTodaysStudySet()
-        ? trKey("study_repeat_set", "Practice today's set again")
-        : trKey("study_due_first", "Due reviews first, then new words");
-    }
     if (DOM.mainBtn) DOM.mainBtn.disabled = needsDifferentTypingLanguage();
     if (DOM.feedback && needsDifferentTypingLanguage()) {
       DOM.feedback.textContent = trKey("study_same_language", "Choose a different app language in Settings for typing.");

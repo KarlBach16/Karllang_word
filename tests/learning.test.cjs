@@ -99,6 +99,16 @@ test("wrong answers restrict rating and bring a level 5 word back tomorrow", () 
   assert.equal(run("getWordState(words[0]).nextDue - nowDay()"), 1);
 });
 
+test("free study keeps the localized Start prompt with or without today's set", () => {
+  const {run, DOM} = learningApp();
+  run(fs.readFileSync(path.join(ROOT, "www/translations.js"), "utf8"));
+  DOM.questionDisplay = { textContent: "" };
+  run('APP_STATE.phase = "READY"; DOM.questionDisplay.textContent = TRANSLATIONS.ko.start_prompt; updateStudyStartSummary()');
+  assert.equal(DOM.questionDisplay.textContent, "시작 버튼을 누르세요");
+  run('saveStudyWordSet(["0"], {day:getLocalDateKey(), filterKey:studySetFilterKey()}); updateStudyStartSummary()');
+  assert.equal(DOM.questionDisplay.textContent, "시작 버튼을 누르세요");
+});
+
 test("local midnight expires the set, prioritizes overdue words and assigns attendance per rating", () => {
   const { run, context } = learningApp();
   let instant = +new Date(2026, 11, 11, 23, 59);

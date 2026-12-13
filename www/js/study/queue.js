@@ -5,11 +5,6 @@ function studySetFilterKey() {
   return `${getCurrentStudyLang()}|${level}|${category}|goal:${goal}`;
 }
 
-function hasTodaysStudySet() {
-  const set = loadStudyWordSet();
-  return set.ids.length > 0 && set.day === getLocalDateKey() && set.filterKey === studySetFilterKey();
-}
-
 function buildQueue() {
   const today = nowDay();
   const day = getLocalDateKey();
